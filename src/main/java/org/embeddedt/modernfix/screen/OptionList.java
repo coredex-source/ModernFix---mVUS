@@ -109,7 +109,7 @@ public class OptionList extends ContainerObjectSelectionList<OptionList.Entry> {
             this.width = OptionList.this.minecraft.font.width(this.name);
         }
 
-        public void extractContent(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, boolean isMouseOver, float partialTicks) {
+        public void extractContent(GuiGraphicsExtractor guiGraphics, boolean isMouseOver) {
             Font var10000 = OptionList.this.minecraft.font;
             float x = (float)(OptionList.this.minecraft.gui.screen().width / 2 - this.width / 2);
             int y = getY() + getHeight() - 10;
@@ -151,7 +151,7 @@ public class OptionList extends ContainerObjectSelectionList<OptionList.Entry> {
                 toggleTooltip = Tooltip.create(Component.translatable("modernfix.option." + (this.option.getValue() ? "enabled" : "disabled"))
                         .append(Component.translatable("modernfix.option.mod_override", disablingMods)));
             }
-            this.toggleButton = new Button.Builder(Component.literal(""), (arg) -> {
+            this.toggleButton = Button.builder(Component.literal(""), (arg) -> {
                 this.option.setValue(!this.option.getValue(), !this.option.isUserDefined());
                 try {
                     ModernFixMixinPlugin.instance.config.save();
@@ -166,7 +166,7 @@ public class OptionList extends ContainerObjectSelectionList<OptionList.Entry> {
                 OptionList.this.updateOptionEntryStatuses();
             }).tooltip(toggleTooltip).pos(0, 0).size(55, 20).build();
             updateStatus();
-            this.helpButton = new Button.Builder(Component.literal("?"), (arg) -> {
+            this.helpButton = Button.builder(Component.literal("?"), (arg) -> {
                 mainScreen.setLastScrollAmount(scrollAmount());
                 Minecraft.getInstance().gui.setScreen(new ModernFixOptionInfoScreen(mainScreen, optionName));
             }).pos(75, 0).size(20, 20).build();
@@ -184,7 +184,7 @@ public class OptionList extends ContainerObjectSelectionList<OptionList.Entry> {
         }
 
         @Override
-        public void extractContent(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, boolean isHovering, float partialTicks) {
+        public void extractContent(GuiGraphicsExtractor guiGraphics, boolean isHovering) {
             int left = getX(), top = getY();
             MutableComponent nameComponent = getOptionComponent(option);
             if(this.option.isUserDefined())
@@ -194,9 +194,9 @@ public class OptionList extends ContainerObjectSelectionList<OptionList.Entry> {
             guiGraphics.text(OptionList.this.minecraft.font, nameComponent, (int)textX, (int)textY, -1);
             this.toggleButton.setPosition(left + 175, top);
             this.toggleButton.setMessage(getOptionMessage(this.option));
-            this.toggleButton.extractRenderState(guiGraphics, mouseX, mouseY, partialTicks);
+            this.toggleButton.extractRenderState(guiGraphics);
             this.helpButton.setPosition(left + 175 + 55, top);
-            this.helpButton.extractRenderState(guiGraphics, mouseX, mouseY, partialTicks);
+            this.helpButton.extractRenderState(guiGraphics);
             /*
             if(mouseX >= textX && mouseY >= textY && mouseX <= (textX + OptionList.this.maxNameWidth) && mouseY <= (textY + OptionList.this.minecraft.font.lineHeight))
                 OptionList.this.mainScreen.renderComponentHoverEffect(matrixStack, nameComponent.getStyle(), mouseX, mouseY);

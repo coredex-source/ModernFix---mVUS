@@ -74,7 +74,6 @@
     "core.ClientPlayNetHandlerMixin",
     "devenv.MinecraftMixin",
     "devenv.NarratorMixin",
-    "feature.branding.DebugScreenEntriesInvoker",
     "feature.branding.DebugScreenEntriesMixin",
     "feature.cause_lag_by_disabling_threads.ChunkRenderDispatcherMixin",
     "feature.measure_time.ConnectScreenMixin",

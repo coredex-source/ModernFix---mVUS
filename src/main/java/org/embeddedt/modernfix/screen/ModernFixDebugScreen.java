@@ -1,23 +1,29 @@
 package org.embeddedt.modernfix.screen;
 
+import net.minecraft.client.core.registries.ClientRegistries;
 import net.minecraft.client.gui.components.debug.DebugGroup;
 import net.minecraft.client.gui.components.debug.DebugScreenDisplayer;
 import net.minecraft.client.gui.components.debug.DebugScreenEntry;
+import net.minecraft.core.Registry;
+import net.minecraft.core.WritableRegistry;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.LevelChunk;
 import org.embeddedt.modernfix.ModernFix;
 import org.embeddedt.modernfix.ModernFixClient;
-import org.embeddedt.modernfix.common.mixin.feature.branding.DebugScreenEntriesInvoker;
 import org.jetbrains.annotations.Nullable;
 
 public class ModernFixDebugScreen {
-    public static final Identifier MODERNFIX_GROUP = Identifier.fromNamespaceAndPath(ModernFix.MODID, "modernfix_info");
     public static final DebugGroup MODERNFIX_DEBUG_GROUP = DebugGroup.Builder.titleless().build();
-    public static Identifier MODERNFIX_ENTRY = DebugScreenEntriesInvoker.mfix$register(
-            MODERNFIX_GROUP,
-            new ModernFixDebugEntry()
+    public static final ResourceKey<DebugScreenEntry> MODERNFIX_ENTRY = ResourceKey.create(
+            ClientRegistries.DEBUG_SCREEN_ENTRY,
+            Identifier.fromNamespaceAndPath(ModernFix.MODID, "modernfix_info")
     );
+
+    public static void register(WritableRegistry<DebugScreenEntry> registry) {
+        Registry.register(registry, MODERNFIX_ENTRY, new ModernFixDebugEntry());
+    }
 
     static class ModernFixDebugEntry implements DebugScreenEntry {
         @Override
