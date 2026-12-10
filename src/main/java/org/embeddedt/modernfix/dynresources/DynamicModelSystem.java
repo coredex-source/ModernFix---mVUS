@@ -9,9 +9,7 @@ import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectSet;
 import it.unimi.dsi.fastutil.objects.ObjectSets;
-// Disabled rn - temp swap with CuboidModel
-import net.minecraft.client.resources.model.cuboid.CuboidModel;
-//import net.fabricmc.fabric.impl.client.model.loading.UnbakedModelDeserializerRegistry;
+import net.fabricmc.fabric.impl.client.model.loading.UnbakedModelDeserializerRegistry;
 import net.minecraft.client.color.block.BlockColors;
 import net.minecraft.client.renderer.item.ClientItem;
 import net.minecraft.client.resources.model.BlockStateModelLoader;
@@ -93,9 +91,7 @@ public class DynamicModelSystem {
         return createCachedResourceBackedMap(resourceMap, MODEL_LISTER, "unbaked model", (id, resource) -> {
             Objects.requireNonNull(resource, "unbaked model not present");
             try (Reader reader = resource.openAsReader()) {
-                // Disabled rn - temp swap with CuboidModel
-                //return UnbakedModelDeserializerRegistry.deserialize(reader);
-                return CuboidModel.fromStream(reader);
+                return UnbakedModelDeserializerRegistry.deserialize(reader);
             } catch (RuntimeException e) {
                 ModernFix.LOGGER.warn("Failed to deserialize unbaked model {}, using missing model", id, e);
                 return MissingCuboidModel.missingModel();
