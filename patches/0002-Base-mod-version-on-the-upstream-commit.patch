@@ -1,0 +1,19 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: coredex-source <73810221+coredex-source@users.noreply.github.com>
+Date: Mon, 21 Dec 2026 21:55:41 +0530
+Subject: [PATCH] Base mod version on the upstream commit
+
+
+diff --git a/buildSrc/src/main/kotlin/GitVersionSource.kt b/buildSrc/src/main/kotlin/GitVersionSource.kt
+index 031605a1970733c31bd9368559dfe28582c1f86f..89c4c00f9cf7eaaed33f83b7c48aa1d1bc97e3bf 100644
+--- a/buildSrc/src/main/kotlin/GitVersionSource.kt
++++ b/buildSrc/src/main/kotlin/GitVersionSource.kt
+@@ -38,7 +38,7 @@ abstract class GitVersionSource : ValueSource<String, GitVersionSource.Parameter
+                 git(workDir, "rev-list", "--count", "--first-parent", "HEAD")
+                     .trim().toIntOrNull() ?: 0
+             } else {
+-                git(workDir, "rev-list", "--count", "--first-parent", "$lineStartCommit..HEAD")
++                git(workDir, "rev-list", "--count", "--first-parent", "$lineStartCommit..upstream-base")
+                     .trim().toIntOrNull() ?: 0
+             }
+         } catch (_: Exception) {

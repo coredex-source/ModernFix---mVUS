@@ -1,0 +1,269 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: coredex-source <73810221+coredex-source@users.noreply.github.com>
+Date: Mon, 21 Dec 2026 21:55:41 +0530
+Subject: [PATCH] Update screens and commands
+
+
+diff --git a/src/main/java/org/embeddedt/modernfix/command/ModernFixCommands.java b/src/main/java/org/embeddedt/modernfix/command/ModernFixCommands.java
+index 63aa0821cc8897eb3521c46207369b3bae6c64cf..cfff236ee57fb0db25e1d7ad960e47e8317bc177 100644
+--- a/src/main/java/org/embeddedt/modernfix/command/ModernFixCommands.java
++++ b/src/main/java/org/embeddedt/modernfix/command/ModernFixCommands.java
+@@ -1,10 +1,11 @@
+ package org.embeddedt.modernfix.command;
+ 
+ import com.mojang.brigadier.CommandDispatcher;
++import net.minecraft.commands.CommandPermissionLevels;
+ import net.minecraft.commands.CommandSourceStack;
++import net.minecraft.commands.Commands;
+ import net.minecraft.network.chat.Component;
+ import net.minecraft.server.level.ServerLevel;
+-import net.minecraft.server.permissions.Permissions;
+ import org.embeddedt.modernfix.duck.IProfilingServerFunctionManager;
+ 
+ import static net.minecraft.commands.Commands.literal;
+@@ -12,7 +13,7 @@ import static net.minecraft.commands.Commands.literal;
+ public class ModernFixCommands {
+     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+         dispatcher.register(literal("modernfix")
+-                .then(literal("mcfunctions").requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_ADMIN))
++                .then(literal("mcfunctions").requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_ADMINS))
+                         .executes(context -> {
+                             ServerLevel level = context.getSource().getLevel();
+                             if(level == null) {
+diff --git a/src/main/java/org/embeddedt/modernfix/common/mixin/bugfix/sprite_borders/GuiMixin.java b/src/main/java/org/embeddedt/modernfix/common/mixin/bugfix/sprite_borders/GuiMixin.java
+index cfa3f6665a56fc83dfe268c8746c2a5ab5173be6..08310369d22178bace3282853d23b8a07a79a25e 100644
+--- a/src/main/java/org/embeddedt/modernfix/common/mixin/bugfix/sprite_borders/GuiMixin.java
++++ b/src/main/java/org/embeddedt/modernfix/common/mixin/bugfix/sprite_borders/GuiMixin.java
+@@ -1,7 +1,7 @@
+ package org.embeddedt.modernfix.common.mixin.bugfix.sprite_borders;
+ 
+ import net.minecraft.client.Minecraft;
+-import net.minecraft.client.gui.contextualbar.ExperienceBarRenderer;
++import net.minecraft.client.gui.contextualbar.ExperienceBar;
+ import net.minecraft.util.Mth;
+ import org.embeddedt.modernfix.annotation.ClientOnlyMixin;
+ import org.spongepowered.asm.mixin.Final;
+@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.Shadow;
+ import org.spongepowered.asm.mixin.injection.At;
+ import org.spongepowered.asm.mixin.injection.ModifyArg;
+ 
+-@Mixin(ExperienceBarRenderer.class)
++@Mixin(ExperienceBar.class)
+ @ClientOnlyMixin
+ public class GuiMixin {
+     @Shadow
+@@ -25,7 +25,7 @@ public class GuiMixin {
+             method = "extractBackground",
+             at = @At(
+                     value = "INVOKE",
+-                    target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIIIIIII)V"
++                    target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;IIIIIIII)V"
+             ),
+             index = 8
+     )
+diff --git a/src/main/java/org/embeddedt/modernfix/common/mixin/bugfix/world_screen_skipped/WorldSelectionListMixin.java b/src/main/java/org/embeddedt/modernfix/common/mixin/bugfix/world_screen_skipped/WorldSelectionListMixin.java
+index 7d816acd2d9f1aca867eb8541343ff4dcf5c422f..2f67c46efc593bb3111551ae7146f3cb10aae8f3 100644
+--- a/src/main/java/org/embeddedt/modernfix/common/mixin/bugfix/world_screen_skipped/WorldSelectionListMixin.java
++++ b/src/main/java/org/embeddedt/modernfix/common/mixin/bugfix/world_screen_skipped/WorldSelectionListMixin.java
+@@ -18,7 +18,7 @@ public class WorldSelectionListMixin {
+ 
+     @Inject(method = "*", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screens/worldselection/WorldSelectionList$WorldListEntry;doDeleteWorld()V", ordinal = 0, shift = At.Shift.AFTER), cancellable = true)
+     private void preventClosingCreateScreenAfterDelete(CallbackInfo ci) {
+-        if(minecraft.screen instanceof CreateWorldScreen)
++        if(minecraft.gui.screen() instanceof CreateWorldScreen)
+             ci.cancel();
+     }
+ }
+diff --git a/src/main/java/org/embeddedt/modernfix/common/mixin/feature/measure_time/MinecraftMixin.java b/src/main/java/org/embeddedt/modernfix/common/mixin/feature/measure_time/MinecraftMixin.java
+index 53c3b8466009420f8dd0be52be52f9b70eb1ef83..f5b5f8514819066a774b10190dc99eaaab98f242 100644
+--- a/src/main/java/org/embeddedt/modernfix/common/mixin/feature/measure_time/MinecraftMixin.java
++++ b/src/main/java/org/embeddedt/modernfix/common/mixin/feature/measure_time/MinecraftMixin.java
+@@ -1,10 +1,10 @@
+ package org.embeddedt.modernfix.common.mixin.feature.measure_time;
+ 
+ import net.minecraft.client.Minecraft;
+-import net.minecraft.client.gui.screens.Overlay;
++import net.minecraft.client.gui.Gui;
+ import org.embeddedt.modernfix.ModernFixClient;
+ import org.embeddedt.modernfix.annotation.ClientOnlyMixin;
+-import org.jetbrains.annotations.Nullable;
++import org.spongepowered.asm.mixin.Final;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.Shadow;
+ import org.spongepowered.asm.mixin.injection.At;
+@@ -16,11 +16,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+ @ClientOnlyMixin
+ public class MinecraftMixin {
+     // TODO re-add datapack reload time measurement
+-    @Shadow @Nullable public Overlay overlay;
++    @Shadow @Final public Gui gui;
+ 
+     @Inject(method = "tick", at = @At("HEAD"))
+     private void onClientTick(CallbackInfo ci) {
+-        if(this.overlay == null && ModernFixClient.INSTANCE != null) {
++        if(this.gui.overlay() == null && ModernFixClient.INSTANCE != null) {
+             ModernFixClient.INSTANCE.onGameLaunchFinish();
+         }
+     }
+diff --git a/src/main/java/org/embeddedt/modernfix/screen/ModernFixConfigScreen.java b/src/main/java/org/embeddedt/modernfix/screen/ModernFixConfigScreen.java
+index f5b1cd6efaee089510f8bed5736ceb3d482211b4..4e8b65a2ba58418b585080249ee0b012dc21e147 100644
+--- a/src/main/java/org/embeddedt/modernfix/screen/ModernFixConfigScreen.java
++++ b/src/main/java/org/embeddedt/modernfix/screen/ModernFixConfigScreen.java
+@@ -1,11 +1,13 @@
+ package org.embeddedt.modernfix.screen;
+ 
++import com.mojang.blaze3d.Blaze3D;
+ import net.minecraft.client.gui.GuiGraphicsExtractor;
+ import net.minecraft.client.gui.components.Button;
+ import net.minecraft.client.gui.screens.Screen;
+ import net.minecraft.network.chat.CommonComponents;
+ import net.minecraft.network.chat.Component;
+-import net.minecraft.util.Util;
++
++import java.net.URI;
+ 
+ public class ModernFixConfigScreen extends Screen {
+     private OptionList optionList;
+@@ -25,10 +27,10 @@ public class ModernFixConfigScreen extends Screen {
+         this.optionList = new OptionList(this, this.minecraft);
+         this.optionList.setScrollAmount(lastScrollAmount);
+         this.addWidget(this.optionList);
+-        this.wikiButton = new Button.Builder(Component.translatable("modernfix.config.wiki"), (arg) -> {
+-            Util.getPlatform().openUri("https://github.com/embeddedt/ModernFix/wiki/Summary-of-Patches");
++        this.wikiButton = Button.builder(Component.translatable("modernfix.config.wiki"), (arg) -> {
++            Blaze3D.openUri(URI.create("https://github.com/embeddedt/ModernFix/wiki/Summary-of-Patches"));
+         }).pos(this.width / 2 - 155, this.height - 29).size(150, 20).build();
+-        this.doneButton = new Button.Builder(CommonComponents.GUI_DONE, (arg) -> {
++        this.doneButton = Button.builder(CommonComponents.GUI_DONE, (arg) -> {
+             this.onClose();
+         }).pos(this.width / 2 - 155 + 160, this.height - 29).size(150, 20).build();
+         this.addRenderableWidget(this.wikiButton);
+@@ -37,13 +39,13 @@ public class ModernFixConfigScreen extends Screen {
+ 
+     @Override
+     public void onClose() {
+-        this.minecraft.setScreen(lastScreen);
++        this.minecraft.gui.setScreen(lastScreen);
+     }
+ 
+     @Override
+-    public void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTicks) {
+-        super.extractRenderState(guiGraphics, mouseX, mouseY, partialTicks);
+-        this.optionList.extractRenderState(guiGraphics, mouseX, mouseY, partialTicks);
++    public void extractRenderState(GuiGraphicsExtractor guiGraphics) {
++        super.extractRenderState(guiGraphics);
++        this.optionList.extractRenderState(guiGraphics);
+         guiGraphics.centeredText(this.font, this.title, this.width / 2, 8, -1);
+         this.doneButton.setMessage(madeChanges ? Component.translatable("modernfix.config.done_restart") : CommonComponents.GUI_DONE);
+     }
+diff --git a/src/main/java/org/embeddedt/modernfix/screen/ModernFixOptionInfoScreen.java b/src/main/java/org/embeddedt/modernfix/screen/ModernFixOptionInfoScreen.java
+index 81345a41401e1b06d180e7ea2d82a6f97d10c290..ab9d1781fb1aa1ed57caae9edb4a6a69f4876918 100644
+--- a/src/main/java/org/embeddedt/modernfix/screen/ModernFixOptionInfoScreen.java
++++ b/src/main/java/org/embeddedt/modernfix/screen/ModernFixOptionInfoScreen.java
+@@ -22,14 +22,14 @@ public class ModernFixOptionInfoScreen extends Screen {
+     @Override
+     protected void init() {
+         super.init();
+-        this.addRenderableWidget(new Button.Builder(CommonComponents.GUI_DONE, (button) -> {
++        this.addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, (button) -> {
+             this.onClose();
+         }).pos(this.width / 2 - 100, this.height - 29).size(200, 20).build());
+     }
+ 
+     @Override
+     public void onClose() {
+-        this.minecraft.setScreen(lastScreen);
++        this.minecraft.gui.setScreen(lastScreen);
+     }
+ 
+     private void drawMultilineString(GuiGraphicsExtractor guiGraphics, Font fr, Component str, int x, int y) {
+@@ -40,8 +40,8 @@ public class ModernFixOptionInfoScreen extends Screen {
+     }
+ 
+     @Override
+-    public void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTicks) {
+-        super.extractRenderState(guiGraphics, mouseX, mouseY, partialTicks);
++    public void extractRenderState(GuiGraphicsExtractor guiGraphics) {
++        super.extractRenderState(guiGraphics);
+         guiGraphics.centeredText(this.font, this.title, this.width / 2, 8, -1);
+         this.drawMultilineString(guiGraphics, this.minecraft.font, description, 10, 50);
+     }
+diff --git a/src/main/java/org/embeddedt/modernfix/screen/OptionList.java b/src/main/java/org/embeddedt/modernfix/screen/OptionList.java
+index 56b63ecdafa419ed57b4253ac4489ccc30e329e3..4206d7b904afa173b6f573086a3a5c5e2064e0e4 100644
+--- a/src/main/java/org/embeddedt/modernfix/screen/OptionList.java
++++ b/src/main/java/org/embeddedt/modernfix/screen/OptionList.java
+@@ -12,7 +12,7 @@ import net.minecraft.client.gui.components.Tooltip;
+ import net.minecraft.client.gui.components.events.GuiEventListener;
+ import net.minecraft.client.gui.narration.NarratableEntry;
+ import net.minecraft.client.input.MouseButtonEvent;
+-import net.minecraft.client.resources.language.I18n;
++import net.minecraft.locale.Language;
+ import net.minecraft.network.chat.Component;
+ import net.minecraft.network.chat.HoverEvent;
+ import net.minecraft.network.chat.MutableComponent;
+@@ -42,7 +42,7 @@ public class OptionList extends ContainerObjectSelectionList<OptionList.Entry> {
+     private static MutableComponent getOptionComponent(Option<?> option) {
+         String friendlyKey = "modernfix.option.name." + option.getName();
+         MutableComponent baseComponent = Component.literal(option.getSelfName());
+-        if(I18n.exists(friendlyKey))
++        if(Language.getInstance().has(friendlyKey))
+             return Component.translatable(friendlyKey).withStyle(style -> style.withHoverEvent(new HoverEvent.ShowText(baseComponent)));
+         else
+             return baseComponent;
+@@ -109,9 +109,9 @@ public class OptionList extends ContainerObjectSelectionList<OptionList.Entry> {
+             this.width = OptionList.this.minecraft.font.width(this.name);
+         }
+ 
+-        public void extractContent(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, boolean isMouseOver, float partialTicks) {
++        public void extractContent(GuiGraphicsExtractor guiGraphics, boolean isMouseOver) {
+             Font var10000 = OptionList.this.minecraft.font;
+-            float x = (float)(OptionList.this.minecraft.screen.width / 2 - this.width / 2);
++            float x = (float)(OptionList.this.minecraft.gui.screen().width / 2 - this.width / 2);
+             int y = getY() + getHeight() - 10;
+             guiGraphics.text(var10000, this.name, (int)x, y, -1);
+             /*
+@@ -151,7 +151,7 @@ public class OptionList extends ContainerObjectSelectionList<OptionList.Entry> {
+                 toggleTooltip = Tooltip.create(Component.translatable("modernfix.option." + (this.option.getValue() ? "enabled" : "disabled"))
+                         .append(Component.translatable("modernfix.option.mod_override", disablingMods)));
+             }
+-            this.toggleButton = new Button.Builder(Component.literal(""), (arg) -> {
++            this.toggleButton = Button.builder(Component.literal(""), (arg) -> {
+                 this.option.setValue(!this.option.getValue(), !this.option.isUserDefined());
+                 try {
+                     ModernFixMixinPlugin.instance.config.save();
+@@ -166,11 +166,11 @@ public class OptionList extends ContainerObjectSelectionList<OptionList.Entry> {
+                 OptionList.this.updateOptionEntryStatuses();
+             }).tooltip(toggleTooltip).pos(0, 0).size(55, 20).build();
+             updateStatus();
+-            this.helpButton = new Button.Builder(Component.literal("?"), (arg) -> {
++            this.helpButton = Button.builder(Component.literal("?"), (arg) -> {
+                 mainScreen.setLastScrollAmount(scrollAmount());
+-                Minecraft.getInstance().setScreen(new ModernFixOptionInfoScreen(mainScreen, optionName));
++                Minecraft.getInstance().gui.setScreen(new ModernFixOptionInfoScreen(mainScreen, optionName));
+             }).pos(75, 0).size(20, 20).build();
+-            if(!I18n.exists("modernfix.option." + optionName)) {
++            if(!Language.getInstance().has("modernfix.option." + optionName)) {
+                 this.helpButton.active = false;
+                 if(ModernFixPlatformHooks.INSTANCE.isDevEnv() && OPTIONS_MISSING_HELP.add(optionName))
+                     ModernFix.LOGGER.warn("Missing help for {}", optionName);
+@@ -182,7 +182,7 @@ public class OptionList extends ContainerObjectSelectionList<OptionList.Entry> {
+         }
+ 
+         @Override
+-        public void extractContent(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, boolean isHovering, float partialTicks) {
++        public void extractContent(GuiGraphicsExtractor guiGraphics, boolean isHovering) {
+             int left = getX(), top = getY();
+             MutableComponent nameComponent = getOptionComponent(option);
+             if(this.option.isUserDefined())
+@@ -192,9 +192,9 @@ public class OptionList extends ContainerObjectSelectionList<OptionList.Entry> {
+             guiGraphics.text(OptionList.this.minecraft.font, nameComponent, (int)textX, (int)textY, -1);
+             this.toggleButton.setPosition(left + 175, top);
+             this.toggleButton.setMessage(getOptionMessage(this.option));
+-            this.toggleButton.extractRenderState(guiGraphics, mouseX, mouseY, partialTicks);
++            this.toggleButton.extractRenderState(guiGraphics);
+             this.helpButton.setPosition(left + 175 + 55, top);
+-            this.helpButton.extractRenderState(guiGraphics, mouseX, mouseY, partialTicks);
++            this.helpButton.extractRenderState(guiGraphics);
+             /*
+             if(mouseX >= textX && mouseY >= textY && mouseX <= (textX + OptionList.this.maxNameWidth) && mouseY <= (textY + OptionList.this.minecraft.font.lineHeight))
+                 OptionList.this.mainScreen.renderComponentHoverEffect(matrixStack, nameComponent.getStyle(), mouseX, mouseY);

@@ -1,229 +1,183 @@
-plugins {
-    id("net.neoforged.moddev") version("2.0.140")
-    id("me.modmuss50.mod-publish-plugin") version("2.1.1")
-}
+import java.io.ByteArrayOutputStream
+import javax.inject.Inject
 
-val minecraft_version = rootProject.properties["minecraft_version"].toString()
+abstract class UpstreamTask : DefaultTask() {
+    @get:Inject
+    abstract val execOperations: ExecOperations
 
-group = "org.embeddedt"
+    @get:Internal
+    abstract val upstreamDir: DirectoryProperty
 
-val gitVersion = providers.of(GitVersionSource::class) {
-    parameters {
-        minecraftVersion.set(minecraft_version)
-        projectDir.set(rootProject.layout.projectDirectory)
-    }
-}
+    @get:Internal
+    abstract val patchDir: DirectoryProperty
 
-version = gitVersion.get()
+    @get:Internal
+    abstract val settings: MapProperty<String, String>
 
-base.archivesName = "modernfix-neoforge"
+    protected fun setting(name: String): String = settings.get().getValue(name)
 
-neoForge {
-    enable {
-        version = rootProject.properties["forge_version"].toString()
-        isDisableRecompilation = System.getenv("CI") == "true"
-    }
+    protected fun git(vararg args: String, dir: File = upstreamDir.get().asFile, check: Boolean = true): Int =
+        execOperations.exec {
+            workingDir(dir)
+            commandLine("git", *args)
+            isIgnoreExitValue = !check
+        }.exitValue
 
-    rootProject.properties["parchment_version"]?.let { parchmentVer ->
-        parchment {
-            minecraftVersion = rootProject.properties["parchment_mc_version"].toString()
-            mappingsVersion = parchmentVer.toString()
+    protected fun gitOutput(vararg args: String, dir: File = upstreamDir.get().asFile): String {
+        val output = ByteArrayOutputStream()
+        execOperations.exec {
+            workingDir(dir)
+            commandLine("git", *args)
+            standardOutput = output
+            errorOutput = ByteArrayOutputStream()
+            isIgnoreExitValue = true
         }
-    }
-
-    runs {
-        configureEach {
-            systemProperty("modernfix.auditMixinsAtStart", "true")
-        }
-        create("client") {
-            client()
-        }
-        create("server") {
-            server()
-        }
-        create("auditClient") {
-            client()
-            jvmArguments.addAll("-Dmodernfix.auditAndExit=true", "-Djava.awt.headless=true")
-        }
+        return output.toString(Charsets.UTF_8).trim()
     }
 
-    mods {
-        create("modernfix") {
-            sourceSet(sourceSets.main.get())
-        }
-    }
+    protected fun patchFiles(): List<File> =
+        patchDir.get().asFile.listFiles { file -> file.extension == "patch" }.orEmpty().sortedBy { it.name }
+
+    protected fun hasPatchInProgress(): Boolean = upstreamDir.get().asFile.resolve(".git/rebase-apply").exists()
 }
 
-tasks.named<Jar>("jar") {
-    manifest.attributes(mapOf(
-        "Specification-Version" to "1",
-        "Implementation-Title" to project.name,
-        "Implementation-Version" to version
-    ))
-}
+abstract class ApplyPatches : UpstreamTask() {
+    @get:Internal
+    abstract val force: Property<Boolean>
 
-java {
-    val curSourceCompatLevel = JavaVersion.VERSION_25
-    sourceCompatibility = curSourceCompatLevel
-    targetCompatibility = curSourceCompatLevel
-}
+    @TaskAction
+    fun apply() {
+        val upstream = upstreamDir.get().asFile
+        val commit = setting("upstream_commit")
 
-repositories {
-    exclusiveContent {
-        forRepository {
-            maven {
-                // location of the maven that hosts JEI files
-                name = "Progwml6 maven"
-                url = uri("https://dvs1.progwml6.com/files/maven/")
+        if (!upstream.resolve(".git").exists()) {
+            git("clone", "--no-checkout", "--single-branch", "--branch", setting("upstream_branch"),
+                "--config", "core.autocrlf=false", setting("upstream_url"), upstream.path, dir = upstream.parentFile)
+        } else if (force.get()) {
+            if (hasPatchInProgress()) {
+                git("am", "--abort", check = false)
+            }
+        } else {
+            val head = gitOutput("rev-parse", "HEAD")
+            val saved = gitOutput("rev-parse", "--verify", "refs/mvus/saved")
+            if (hasPatchInProgress() || head != saved || gitOutput("status", "--porcelain").isNotEmpty()) {
+                throw GradleException(
+                    "upstream/ has changes that are not saved in patches/. Commit them and run rebuildPatches, " +
+                        "or run applyPatches -Pforce to discard them."
+                )
             }
         }
-        forRepository {
-            maven {
-                name = "ModMaven"
-                url = uri("https://modmaven.dev")
-            }
+
+        if (git("cat-file", "-e", "$commit^{commit}", check = false) != 0) {
+            git("fetch", "origin", commit)
         }
-        filter {
-            includeGroup("mezz.jei")
-        }
-    }
-    exclusiveContent {
-        forRepository {
-            maven("https://cursemaven.com")
-        }
-        filter {
-            includeGroup("curse.maven")
-        }
-    }
-}
 
-val embed by configurations.creating {
-    isCanBeConsumed = false
-    isCanBeResolved = true
-    isTransitive = true
-}
+        git("config", "user.name", setting("patch_author_name"))
+        git("config", "user.email", setting("patch_author_email"))
+        git("config", "commit.gpgSign", "false")
+        git("checkout", "--quiet", "--force", "-B", "patched", commit)
+        git("tag", "--force", "upstream-base", commit)
 
-dependencies {
-    implementation(project(":annotations"))
-    embed(project(":annotations"))
-    annotationProcessor(project(path = ":annotation-processor", configuration = "shadow"))
-
-    val jei_version = rootProject.properties["jei_version"].toString()
-    val jei_minecraft_version = rootProject.properties["jei_minecraft_version"]?.toString() ?: minecraft_version
-    compileOnly("mezz.jei:jei-${jei_minecraft_version}-neoforge:${jei_version}")
-    compileOnly("curse.maven:spark-361579:${rootProject.properties["spark_version"].toString()}")
-    compileOnly("curse.maven:ctm-267602:${rootProject.properties["ctm_version"].toString()}")
-    compileOnly("curse.maven:ldlib-626676:${rootProject.properties["ldlib_version"].toString()}")
-    compileOnly("curse.maven:supermartijncore-454372:4455391")
-    compileOnly("curse.maven:cofhcore-69162:5374122")
-    compileOnly("curse.maven:resourcefullib-570073:5659871")
-    compileOnly("curse.maven:kubejs-238086:5853326")
-    compileOnly("curse.maven:terrablender-neoforge-940057:8046313")
-}
-
-tasks.named<Jar>("jar") {
-    from(embed.map { if (it.isDirectory) it else zipTree(it) })
-}
-
-val checkDanglingMixinPackageInfo by tasks.registering {
-    val mixinDir = file("src/main/java/org/embeddedt/modernfix/common/mixin")
-    inputs.dir(mixinDir)
-    doLast {
-        val dangling = mutableListOf<File>()
-        mixinDir.walkTopDown()
-            .filter { it.name == "package-info.java" }
-            .forEach { pkgInfo ->
-                val dir = pkgInfo.parentFile
-                val hasOtherJava = dir.listFiles { f -> f.name != "package-info.java" && f.extension == "java" }?.isNotEmpty() == true
-                val hasSubpackage = dir.listFiles { f -> f.isDirectory }?.isNotEmpty() == true
-                if (!hasOtherJava && !hasSubpackage) {
-                    dangling += pkgInfo
-                }
-            }
-        if (dangling.isNotEmpty()) {
+        val patches = patchFiles()
+        if (patches.isNotEmpty() && git("am", "--3way", *patches.map { it.path }.toTypedArray(), check = false) != 0) {
             throw GradleException(
-                "Dangling package-info.java files found (no sibling classes or subpackages):\n" +
-                dangling.joinToString("\n") { "  ${it.relativeTo(projectDir)}" }
+                "A patch did not apply. Resolve it in upstream/, run git am --continue there, then run rebuildPatches."
             )
         }
+        git("update-ref", "refs/mvus/saved", "HEAD")
+        logger.lifecycle("Applied ${patches.size} patches on top of $commit")
     }
 }
 
-// For the AP
-tasks.withType<JavaCompile>().configureEach {
-    if (!name.lowercase().contains("test")) {
-        dependsOn(checkDanglingMixinPackageInfo)
-        options.compilerArgs.addAll(
-            listOf(
-                "-ArootProject.name=${rootProject.name}",
-                "-Aproject.name=${project.name}"
-            )
-        )
-    }
-    // Show more errors when porting
-    options.compilerArgs.addAll(listOf("-Xmaxerrs", "1000"))
-}
-
-sourceSets {
-    main {
-        resources.srcDir(
-            layout.buildDirectory.dir("generated/sources/annotationProcessor/java/main/resources")
-        )
+abstract class RebuildPatches : UpstreamTask() {
+    @TaskAction
+    fun rebuild() {
+        if (hasPatchInProgress()) {
+            throw GradleException("Patches are still being applied in upstream/. Finish with git am --continue first.")
+        }
+        if (gitOutput("status", "--porcelain").isNotEmpty()) {
+            throw GradleException("upstream/ has uncommitted changes. Commit them before rebuilding patches.")
+        }
+        if (gitOutput("rev-list", "--count", "upstream-base..HEAD").toIntOrNull() ?: 0 == 0) {
+            throw GradleException("upstream/ has no commits on top of upstream-base.")
+        }
+        patchFiles().forEach { it.delete() }
+        git("format-patch", "--quiet", "--no-stat", "--no-signature", "--no-numbered", "--zero-commit", "--full-index",
+            "--output-directory", patchDir.get().asFile.path, "upstream-base..HEAD")
+        git("update-ref", "refs/mvus/saved", "HEAD")
+        logger.lifecycle("Wrote ${patchFiles().size} patches")
     }
 }
 
-tasks.named<ProcessResources>("processResources") {
-    dependsOn(tasks.named("compileJava"))
+abstract class UpdateUpstream : UpstreamTask() {
+    @get:Internal
+    abstract val propertiesFile: RegularFileProperty
 
-    inputs.property("version", project.version)
-
-    filesMatching("META-INF/neoforge.mods.toml") {
-        expand("version" to project.version)
+    @TaskAction
+    fun update() {
+        val branch = setting("upstream_branch")
+        val latest = gitOutput("ls-remote", setting("upstream_url"), "refs/heads/$branch", dir = patchDir.get().asFile)
+            .substringBefore('\t')
+        if (latest.isEmpty()) {
+            throw GradleException("Could not find branch $branch in ${setting("upstream_url")}")
+        }
+        val file = propertiesFile.get().asFile
+        file.writeText(file.readText().replace(Regex("(?m)^upstream_commit=.*$"), "upstream_commit=$latest"))
+        logger.lifecycle("upstream_commit: ${setting("upstream_commit")} -> $latest")
     }
 }
 
-val finalJarTask = "jar"
+val upstream = layout.projectDirectory.dir("upstream")
 
-tasks.register<Copy>("copyJarNameConsistent") {
-    from(tasks.named<Jar>(finalJarTask).get().outputs.files)
-    into(project.file("build/libs"))
-    rename { _ -> "modernfix-" + project.name + "-latest.jar" }
+tasks.withType<UpstreamTask>().configureEach {
+    group = "patches"
+    upstreamDir = upstream
+    patchDir = layout.projectDirectory.dir("patches")
+    settings = listOf("upstream_url", "upstream_branch", "upstream_commit", "patch_author_name", "patch_author_email")
+        .associateWith { providers.gradleProperty(it).get() }
 }
 
-tasks.register<Copy>("copyJarToBin") {
-    from(tasks.named<Jar>(finalJarTask).get().outputs.files)
-    into(rootProject.file("bin"))
-    mustRunAfter(tasks.named("copyJarNameConsistent"))
+val applyPatches by tasks.registering(ApplyPatches::class) {
+    description = "Checks out the pinned upstream commit in upstream/ and applies patches/ to it."
+    force = providers.gradleProperty("force").map { it != "false" }.orElse(false)
 }
 
-tasks.named("build") {
-    dependsOn("copyJarToBin", "copyJarNameConsistent")
+tasks.register<RebuildPatches>("rebuildPatches") {
+    description = "Regenerates patches/ from the commits in upstream/."
 }
 
-publishMods {
-    file.set(tasks.named<Jar>(finalJarTask).flatMap { it.archiveFile })
-    displayName.set(tasks.named<Jar>(finalJarTask).flatMap { it.archiveFileName })
-    changelog = "Please check the [GitHub wiki](https://github.com/embeddedt/ModernFix/wiki/Changelog) for major changes."
-    type = STABLE
+tasks.register<UpdateUpstream>("updateUpstream") {
+    description = "Pins the latest commit of the upstream branch in gradle.properties."
+    propertiesFile = layout.projectDirectory.file("gradle.properties")
+}
 
-    modLoaders.add("neoforge")
-
-    curseforge {
-        projectId = "790626"
-        projectSlug = "modernfix"
-        accessToken = providers.environmentVariable("CURSEFORGE_TOKEN")
-        minecraftVersions.add(minecraft_version)
-        client = true
-        server = true
+val buildUpstream by tasks.registering(Exec::class) {
+    description = "Builds the patched project in upstream/."
+    if (!upstream.dir(".git").asFile.exists()) {
+        dependsOn(applyPatches)
     }
-    modrinth {
-        projectId = "nmDcB62a"
-        accessToken = providers.environmentVariable("MODRINTH_TOKEN")
-        minecraftVersions.add(minecraft_version)
-        environment = CLIENT_OR_SERVER_PREFERS_BOTH
+    mustRunAfter(applyPatches)
+    workingDir(upstream)
+    val windows = System.getProperty("os.name").startsWith("Windows")
+    commandLine(if (windows) listOf("cmd", "/c", "gradlew.bat", "build") else listOf("./gradlew", "build"))
+    val oldJars = fileTree(upstream.dir("build/libs"))
+    doFirst {
+        oldJars.forEach { it.delete() }
     }
 }
 
-tasks.named("publishMods") {
-    dependsOn(finalJarTask)
+tasks.register<Delete>("clean") {
+    group = "build"
+    description = "Deletes the build directory."
+    delete(layout.buildDirectory)
+}
+
+tasks.register<Copy>("build") {
+    group = "build"
+    description = "Builds the mod jar into build/libs."
+    dependsOn(buildUpstream)
+    from(upstream.dir("build/libs")) {
+        include("modernfix-neoforge-*.jar")
+    }
+    into(layout.buildDirectory.dir("libs"))
 }

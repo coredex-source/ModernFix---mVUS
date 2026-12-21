@@ -1,0 +1,143 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: coredex-source <73810221+coredex-source@users.noreply.github.com>
+Date: Mon, 21 Dec 2026 21:55:41 +0530
+Subject: [PATCH] Update NeoForge registry hooks
+
+
+diff --git a/src/main/java/org/embeddedt/modernfix/common/mixin/core/GameDataMixin.java b/src/main/java/org/embeddedt/modernfix/common/mixin/core/GameDataMixin.java
+index 806285a2ddf0808dff4d7b3a85c2c5b918d067d4..e5f5b1525b3bd3a4bb1909abf3d8956f66934369 100644
+--- a/src/main/java/org/embeddedt/modernfix/common/mixin/core/GameDataMixin.java
++++ b/src/main/java/org/embeddedt/modernfix/common/mixin/core/GameDataMixin.java
+@@ -1,16 +1,16 @@
+ package org.embeddedt.modernfix.common.mixin.core;
+ 
+-import net.neoforged.neoforge.registries.GameData;
++import net.neoforged.neoforge.registries.RegistryManager;
+ import org.embeddedt.modernfix.neoforge.init.ModernFixForge;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.injection.At;
+ import org.spongepowered.asm.mixin.injection.Inject;
+ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+ 
+-@Mixin(value = GameData.class, remap = false)
++@Mixin(value = RegistryManager.class, remap = false)
+ public class GameDataMixin {
+     @Inject(method = "postRegisterEvents", at = @At("RETURN"))
+-    private static void markPosted(CallbackInfo ci) {
++    private void markPosted(CallbackInfo ci) {
+         ModernFixForge.registryEventsFired = true;
+     }
+ }
+diff --git a/src/main/java/org/embeddedt/modernfix/common/mixin/feature/registry_event_progress/BlockCallbacksMixin.java b/src/main/java/org/embeddedt/modernfix/common/mixin/feature/registry_event_progress/BlockCallbacksMixin.java
+index 2a4e8affbfe5153b0ca57dbc18d0435d387b0bba..62a09d04c76cb55c4a9ff8ab289a6faf1c44ce5a 100644
+--- a/src/main/java/org/embeddedt/modernfix/common/mixin/feature/registry_event_progress/BlockCallbacksMixin.java
++++ b/src/main/java/org/embeddedt/modernfix/common/mixin/feature/registry_event_progress/BlockCallbacksMixin.java
+@@ -1,8 +1,6 @@
+ package org.embeddedt.modernfix.common.mixin.feature.registry_event_progress;
+ 
+ import com.llamalad7.mixinextras.sugar.Local;
+-import com.llamalad7.mixinextras.sugar.Share;
+-import com.llamalad7.mixinextras.sugar.ref.LocalRef;
+ import it.unimi.dsi.fastutil.objects.ReferenceLinkedOpenHashSet;
+ import net.minecraft.world.level.block.Block;
+ import net.neoforged.fml.loading.progress.ProgressMeter;
+@@ -11,6 +9,7 @@ import org.spongepowered.asm.mixin.Final;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.Mutable;
+ import org.spongepowered.asm.mixin.Shadow;
++import org.spongepowered.asm.mixin.Unique;
+ import org.spongepowered.asm.mixin.injection.At;
+ import org.spongepowered.asm.mixin.injection.Inject;
+ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+@@ -22,6 +21,9 @@ public class BlockCallbacksMixin {
+     @Shadow @Final @Mutable
+     private Set<Block> addedBlocks;
+ 
++    @Unique
++    private ProgressMeter modernfix$bakeProgress;
++
+     /**
+      * @author embeddedt
+      * @reason Use an ordered set to make the baking order more predictable for users watching the splash screen
+@@ -32,19 +34,20 @@ public class BlockCallbacksMixin {
+     }
+ 
+     @Inject(method = "onBake", at = @At("HEAD"))
+-    private void startBakeProgress(CallbackInfo ci, @Share("meter") LocalRef<ProgressMeter> meter) {
+-        meter.set(StartupNotificationManager.prependProgressBar("Build blockstate caches", addedBlocks.size()));
++    private void startBakeProgress(CallbackInfo ci) {
++        this.modernfix$bakeProgress = StartupNotificationManager.prependProgressBar("Build blockstate caches", addedBlocks.size());
+     }
+ 
+-    @Inject(method = "onBake", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/Block;getStateDefinition()Lnet/minecraft/world/level/block/state/StateDefinition;", ordinal = 0))
+-    private void showBakeProgressPerBlock(CallbackInfo ci, @Local(ordinal = 0) Block block, @Share("meter") LocalRef<ProgressMeter> meter) {
+-        var id = block.builtInRegistryHolder().getKey().identifier();
+-        meter.get().label("Build blockstate caches - " + id.toString());
+-        meter.get().increment();
++    @Inject(method = "lambda$onBake$0", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/Block;getStateDefinition()Lnet/minecraft/world/level/block/state/StateDefinition;", ordinal = 0))
++    private void showBakeProgressPerBlock(CallbackInfo ci, @Local(ordinal = 0) Block block) {
++        var id = block.builtInRegistryHolder().key().identifier();
++        this.modernfix$bakeProgress.label("Build blockstate caches - " + id.toString());
++        this.modernfix$bakeProgress.increment();
+     }
+ 
+-    @Inject(method = "onBake", at = @At(value = "INVOKE", target = "Ljava/util/Set;clear()V", ordinal = 0))
+-    private void stopBakeProgress(CallbackInfo ci, @Share("meter") LocalRef<ProgressMeter> meter) {
+-        meter.get().complete();
++    @Inject(method = "lambda$onBake$0", at = @At(value = "INVOKE", target = "Ljava/util/Set;clear()V", ordinal = 0))
++    private void stopBakeProgress(CallbackInfo ci) {
++        this.modernfix$bakeProgress.complete();
++        this.modernfix$bakeProgress = null;
+     }
+ }
+diff --git a/src/main/java/org/embeddedt/modernfix/common/mixin/feature/registry_event_progress/GameDataMixin.java b/src/main/java/org/embeddedt/modernfix/common/mixin/feature/registry_event_progress/GameDataMixin.java
+index 78ba5a3079525b3fbd9c874bfcfc113046299f6e..cb790b6361ed08119ec3a36a408573dd3d2e1f8f 100644
+--- a/src/main/java/org/embeddedt/modernfix/common/mixin/feature/registry_event_progress/GameDataMixin.java
++++ b/src/main/java/org/embeddedt/modernfix/common/mixin/feature/registry_event_progress/GameDataMixin.java
+@@ -7,18 +7,18 @@ import net.neoforged.fml.ModLoader;
+ import net.neoforged.fml.ModLoadingContext;
+ import net.neoforged.fml.event.IModBusEvent;
+ import net.neoforged.fml.loading.progress.StartupNotificationManager;
+-import net.neoforged.neoforge.registries.GameData;
+ import net.neoforged.neoforge.registries.RegisterEvent;
++import net.neoforged.neoforge.registries.RegistryManager;
+ import org.embeddedt.modernfix.annotation.ClientOnlyMixin;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.injection.At;
+ import org.spongepowered.asm.mixin.injection.Redirect;
+ 
+-@Mixin(value = GameData.class, remap = false)
++@Mixin(value = RegistryManager.class, remap = false)
+ @ClientOnlyMixin
+ public class GameDataMixin {
+ 
+-    @Redirect(method = "postRegisterEvents", at = @At(value = "INVOKE", target = "Lnet/neoforged/fml/ModLoader;postEventWrapContainerInModOrder(Lnet/neoforged/bus/api/Event;)V"))
++    @Redirect(method = "postRegisterEvent", at = @At(value = "INVOKE", target = "Lnet/neoforged/fml/ModLoader;postEventWrapContainerInModOrder(Lnet/neoforged/bus/api/Event;)V"))
+     private static <T extends Event & IModBusEvent> void postWithProgressBar(T event) {
+         if(ModLoader.hasErrors()) {
+             return;
+diff --git a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/forge_registry_alloc/DebugLevelSourceMixin.java b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/forge_registry_alloc/DebugLevelSourceMixin.java
+index ecf240c159d562e25017bd670a1604ce8b109d82..31fafaf58406e2250340e61e1ccf3685ad7cc2ed 100644
+--- a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/forge_registry_alloc/DebugLevelSourceMixin.java
++++ b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/forge_registry_alloc/DebugLevelSourceMixin.java
+@@ -1,7 +1,7 @@
+ package org.embeddedt.modernfix.common.mixin.perf.forge_registry_alloc;
+ 
+ import net.minecraft.world.level.levelgen.DebugLevelSource;
+-import net.neoforged.neoforge.registries.GameData;
++import net.neoforged.neoforge.registries.RegistryManager;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.injection.At;
+ import org.spongepowered.asm.mixin.injection.Redirect;
+@@ -16,9 +16,9 @@ public class DebugLevelSourceMixin {
+      * @author embeddedt
+      * @reason Reuse the existing blockstate list held by Forge instead of making a new one
+      */
+-    @Redirect(method = "initValidStates", at = @At(value = "INVOKE", target = "Ljava/util/stream/Stream;collect(Ljava/util/stream/Collector;)Ljava/lang/Object;", ordinal = 0), remap = false)
++    @Redirect(method = "<init>", at = @At(value = "INVOKE", target = "Ljava/util/stream/Stream;collect(Ljava/util/stream/Collector;)Ljava/lang/Object;", ordinal = 0), remap = false)
+     private static Object getStateList(Stream<?> instance, Collector<?, ?, ?> arCollector) {
+-        var idMapper = GameData.getBlockStateIDMap();
++        var idMapper = RegistryManager.getBlockStateIDMap();
+         return new AbstractList<>() {
+             @Override
+             public int size() {

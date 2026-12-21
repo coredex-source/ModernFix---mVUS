@@ -1,0 +1,78 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: coredex-source <73810221+coredex-source@users.noreply.github.com>
+Date: Mon, 21 Dec 2026 21:55:41 +0530
+Subject: [PATCH] Register version debug entry through the client registry
+
+
+diff --git a/src/main/java/org/embeddedt/modernfix/neoforge/init/ModernFixClientForge.java b/src/main/java/org/embeddedt/modernfix/neoforge/init/ModernFixClientForge.java
+index e7edc779f45567f65cd477540ca126f4980ec964..74a96a69d053ecf67e14ac2350be160f9e2eb197 100644
+--- a/src/main/java/org/embeddedt/modernfix/neoforge/init/ModernFixClientForge.java
++++ b/src/main/java/org/embeddedt/modernfix/neoforge/init/ModernFixClientForge.java
+@@ -1,12 +1,15 @@
+ package org.embeddedt.modernfix.neoforge.init;
+ 
+ import net.minecraft.client.Minecraft;
++import net.minecraft.client.core.registries.ClientRegistries;
+ import net.minecraft.client.gui.components.DebugScreenOverlay;
++import net.minecraft.client.gui.components.debug.DebugGroup;
+ import net.minecraft.client.gui.components.debug.DebugScreenDisplayer;
+ import net.minecraft.client.gui.components.debug.DebugScreenEntry;
+ import net.minecraft.client.gui.components.debug.DebugScreenEntryStatus;
+ import net.minecraft.client.gui.components.debug.DebugScreenProfile;
+ import net.minecraft.resources.Identifier;
++import net.minecraft.resources.ResourceKey;
+ import net.minecraft.world.level.Level;
+ import net.minecraft.world.level.chunk.LevelChunk;
+ import net.neoforged.bus.api.EventPriority;
+@@ -16,13 +19,14 @@ import net.neoforged.fml.ModContainer;
+ import net.neoforged.fml.ModLoader;
+ import net.neoforged.fml.ModLoadingIssue;
+ import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
++import net.neoforged.neoforge.client.event.AppendDebugScreenProfilesEvent;
+ import net.neoforged.neoforge.client.event.RecipesReceivedEvent;
+-import net.neoforged.neoforge.client.event.RegisterDebugEntriesEvent;
+ import net.neoforged.neoforge.client.event.RenderFrameEvent;
+ import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
+ import net.neoforged.neoforge.event.TagsUpdatedEvent;
+ import net.neoforged.neoforge.event.level.LevelEvent;
+ import net.neoforged.neoforge.event.server.ServerStartedEvent;
++import net.neoforged.neoforge.registries.RegisterEvent;
+ import org.embeddedt.modernfix.ModernFix;
+ import org.embeddedt.modernfix.ModernFixClient;
+ import org.embeddedt.modernfix.screen.ModernFixConfigScreen;
+@@ -34,7 +38,8 @@ public class ModernFixClientForge {
+     public ModernFixClientForge(ModContainer modContainer, IEventBus modBus) {
+         commonMod = new ModernFixClient();
+         modBus.addListener(this::onClientSetup);
+-        modBus.addListener(this::onRenderOverlay);
++        modBus.addListener(this::onRegister);
++        modBus.addListener(this::onAppendDebugProfiles);
+         modContainer.registerExtensionPoint(IConfigScreenFactory.class, (mc, screen) -> new ModernFixConfigScreen(screen));
+     }
+ 
+@@ -46,17 +51,21 @@ public class ModernFixClientForge {
+         }
+     }
+ 
+-    private static final Identifier MODERNFIX_VERSION = Identifier.fromNamespaceAndPath(ModernFix.MODID, "version");
++    private static final ResourceKey<DebugScreenEntry> MODERNFIX_VERSION = ResourceKey.create(ClientRegistries.DEBUG_SCREEN_ENTRY, Identifier.fromNamespaceAndPath(ModernFix.MODID, "version"));
++    private static final DebugGroup MODERNFIX_GROUP = DebugGroup.Builder.titleless().build();
+ 
+-    private void onRenderOverlay(RegisterDebugEntriesEvent event) {
+-        event.register(MODERNFIX_VERSION, new DebugScreenEntry() {
++    private void onRegister(RegisterEvent event) {
++        event.register(ClientRegistries.DEBUG_SCREEN_ENTRY, MODERNFIX_VERSION.identifier(), () -> new DebugScreenEntry() {
+             @Override
+             public void display(DebugScreenDisplayer displayer, @Nullable Level level, @Nullable LevelChunk clientChunk, @Nullable LevelChunk serverChunk) {
+                 if (commonMod.brandingString != null) {
+-                    displayer.addToGroup(MODERNFIX_VERSION, commonMod.brandingString);
++                    displayer.addToGroup(MODERNFIX_GROUP, commonMod.brandingString);
+                 }
+             }
+         });
++    }
++
++    private void onAppendDebugProfiles(AppendDebugScreenProfilesEvent event) {
+         event.includeInProfile(MODERNFIX_VERSION, DebugScreenProfile.DEFAULT, DebugScreenEntryStatus.IN_OVERLAY);
+     }
+ 

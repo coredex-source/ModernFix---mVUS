@@ -1,25 +1,27 @@
-# ModernFix
+# ModernFix-mVUS
 
-A performance mod for modern Minecraft that significantly improves launch times, world load times, memory usage, etc.
+ModernFix-mVUS is a fork of ModernFix that will release Modernfix versions for any version that is not supported by the official mod. When the official mod updates to a specific minecraft version this fork will skip releasing that version.
 
-Some fixes are based on prior work in various Forge PRs (check commit history and/or code comments). The config system
-is directly derived from Sodium and used under the terms of the LGPL-3.0 license.
+This branch patches upstream's 26.1 branch to ease maintenance.
 
-## Development builds (generally stable, but may occasionally have bugs)
-- 1.16.5: https://nightly.link/embeddedt/ModernFix/workflows/gradle/1.16/Package.zip
-- 1.18.2: https://nightly.link/embeddedt/ModernFix/workflows/gradle/1.18/Package.zip
-- 1.19.2: https://nightly.link/embeddedt/ModernFix/workflows/gradle/1.19.2/Package.zip
-- 1.20.1: https://nightly.link/embeddedt/ModernFix/workflows/gradle/1.20/Package.zip
-- 1.20.2: https://nightly.link/embeddedt/ModernFix/workflows/gradle/1.20.2/Package.zip
+## Downloads
 
-------------
+- https://modrinth.com/mod/modernfix-mvus
+- https://www.curseforge.com/minecraft/mc-mods/modernfix-mvus
 
-![YourKit logo](https://www.yourkit.com/images/yklogo.png)
+## Building
 
-YourKit supports open source projects with innovative and intelligent tools
-for monitoring and profiling Java and .NET applications.
-YourKit is the creator of <a href="https://www.yourkit.com/java/profiler/">YourKit Java Profiler</a>,
-<a href="https://www.yourkit.com/.net/profiler/">YourKit .NET Profiler</a>,
-and <a href="https://www.yourkit.com/youmonitor/">YourKit YouMonitor</a>.
+For simple builds `./gradlew build` or  `./gradlew clean build` works. You do need Git and JDK 25 installed.
 
-Thanks to YourKit for providing a free license for this project.
+
+## Changing patches or contributing
+
+1. Run `./gradlew applyPatches`.
+2. Edit and commit code in `upstream/`. To change an existing patch, amend its commit by rebasing onto `upstream-base`.
+3. Run `./gradlew rebuildPatches` and commit the changes in `patches/`.
+
+#### For updating upstream:
+
+1. Run `./gradlew updateUpstream` to pin the latest upstream commit.
+2. Run `./gradlew applyPatches`. If a patch conflicts, resolve it in `upstream/` and run `git am --continue` there.
+3. Run `./gradlew rebuildPatches`, then `./gradlew build`.

@@ -1,0 +1,184 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: coredex-source <73810221+coredex-source@users.noreply.github.com>
+Date: Mon, 21 Dec 2026 21:55:41 +0530
+Subject: [PATCH] Update chunk and server mixins
+
+
+diff --git a/src/main/java/org/embeddedt/modernfix/common/mixin/devenv/MinecraftMixin.java b/src/main/java/org/embeddedt/modernfix/common/mixin/devenv/MinecraftMixin.java
+index 082b60a97e742b49157aad67260ac58496f5fec3..acc81bcfee23b1be39c38d4a0ecdf93d738ef2dc 100644
+--- a/src/main/java/org/embeddedt/modernfix/common/mixin/devenv/MinecraftMixin.java
++++ b/src/main/java/org/embeddedt/modernfix/common/mixin/devenv/MinecraftMixin.java
+@@ -1,7 +1,7 @@
+ package org.embeddedt.modernfix.common.mixin.devenv;
+ 
+ import com.mojang.authlib.minecraft.UserApiService;
+-import com.mojang.authlib.yggdrasil.YggdrasilAuthenticationService;
++import com.mojang.authlib.services.MinecraftServicesDiscoveryService;
+ import net.minecraft.client.Minecraft;
+ import net.minecraft.client.main.GameConfig;
+ import org.embeddedt.modernfix.annotation.ClientOnlyMixin;
+@@ -16,7 +16,7 @@ public class MinecraftMixin {
+      * @reason avoid exception stacktrace being printed in dev
+      */
+     @Overwrite
+-    private UserApiService createUserApiService(YggdrasilAuthenticationService yggdrasilAuthenticationService, GameConfig arg) {
++    private static UserApiService createUserApiService(MinecraftServicesDiscoveryService servicesDiscoveryService, GameConfig arg) {
+         return UserApiService.OFFLINE;
+     }
+ }
+diff --git a/src/main/java/org/embeddedt/modernfix/common/mixin/feature/cause_lag_by_disabling_threads/ChunkRenderDispatcherMixin.java b/src/main/java/org/embeddedt/modernfix/common/mixin/feature/cause_lag_by_disabling_threads/ChunkRenderDispatcherMixin.java
+index c64f72ac1f378525324af1ccbcf4507034ef8f65..bf35021f92597cf517ae7d7278d9619c67c6758e 100644
+--- a/src/main/java/org/embeddedt/modernfix/common/mixin/feature/cause_lag_by_disabling_threads/ChunkRenderDispatcherMixin.java
++++ b/src/main/java/org/embeddedt/modernfix/common/mixin/feature/cause_lag_by_disabling_threads/ChunkRenderDispatcherMixin.java
+@@ -1,12 +1,12 @@
+ package org.embeddedt.modernfix.common.mixin.feature.cause_lag_by_disabling_threads;
+ 
++import net.minecraft.TracingExecutor;
+ import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
+ import org.embeddedt.modernfix.annotation.ClientOnlyMixin;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.injection.At;
+ import org.spongepowered.asm.mixin.injection.ModifyVariable;
+ 
+-import java.util.concurrent.Executor;
+ import java.util.concurrent.LinkedBlockingQueue;
+ import java.util.concurrent.ThreadPoolExecutor;
+ import java.util.concurrent.TimeUnit;
+@@ -14,14 +14,14 @@ import java.util.concurrent.TimeUnit;
+ @Mixin(SectionRenderDispatcher.class)
+ @ClientOnlyMixin
+ public class ChunkRenderDispatcherMixin {
+-    private static final Executor MFIX_CHUNK_BUILD_EXECUTOR = new ThreadPoolExecutor(1, computeNumThreads(), 0L, TimeUnit.SECONDS, new LinkedBlockingQueue<>());
++    private static final TracingExecutor MFIX_CHUNK_BUILD_EXECUTOR = new TracingExecutor(new ThreadPoolExecutor(1, computeNumThreads(), 0L, TimeUnit.SECONDS, new LinkedBlockingQueue<>()));
+ 
+     private static int computeNumThreads() {
+        return Math.max(Math.min(Runtime.getRuntime().availableProcessors() / 4, 10), 1);
+     }
+ 
+     @ModifyVariable(method = "<init>*", at = @At("HEAD"), ordinal = 0, argsOnly = true)
+-    private static Executor replaceExecutor(Executor old) {
++    private static TracingExecutor replaceExecutor(TracingExecutor old) {
+         return MFIX_CHUNK_BUILD_EXECUTOR;
+     }
+ }
+diff --git a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/cache_strongholds/ConcentricRingsStructurePlacementMixin.java b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/cache_strongholds/ConcentricRingsStructurePlacementMixin.java
+index 20f9c776c858296337ba038595defd8c801ae087..4199f176a3095213b8ea06a7a62d0228d7a2d140 100644
+--- a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/cache_strongholds/ConcentricRingsStructurePlacementMixin.java
++++ b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/cache_strongholds/ConcentricRingsStructurePlacementMixin.java
+@@ -59,7 +59,7 @@ public class ConcentricRingsStructurePlacementMixin {
+      * chunk produced by rounding and biome snapping.
+      */
+     @Inject(
+-        method = "<init>(Lnet/minecraft/core/Vec3i;Lnet/minecraft/world/level/levelgen/structure/placement/StructurePlacement$FrequencyReductionMethod;FILjava/util/Optional;IIILnet/minecraft/core/HolderSet;)V",
++        method = "<init>(Lnet/minecraft/core/Vec3i;Lnet/minecraft/world/level/levelgen/structure/placement/AbstractSpreadingStructurePlacement$FrequencyReductionMethod;FILjava/util/Optional;IIILnet/minecraft/core/HolderSet;)V",
+         at = @At("RETURN")
+     )
+     private void mfix$computeRadiusBounds(CallbackInfo ci) {
+diff --git a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/compact_imposterprotochunks/ImposterProtoChunkMixin.java b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/compact_imposterprotochunks/ImposterProtoChunkMixin.java
+index 36829c705cce98eda981370eaa9f2fb74de94b1f..0bc2a3910b715200f6e5ec7675ee507f3ab97467 100644
+--- a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/compact_imposterprotochunks/ImposterProtoChunkMixin.java
++++ b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/compact_imposterprotochunks/ImposterProtoChunkMixin.java
+@@ -15,7 +15,7 @@ public abstract class ImposterProtoChunkMixin extends ChunkAccessMixin {
+      * a bit of memory
+      */
+     @Inject(method = "<init>", at = @At("RETURN"))
+-    private void replaceDuplicateObjects(LevelChunk wrapped, boolean allowWrites, CallbackInfo ci) {
++    private void replaceDuplicateObjects(LevelChunk wrapped, CallbackInfo ci) {
+         this.sections = wrapped.getSections();
+         this.skyLightSources = wrapped.getSkyLightSources();
+     }
+diff --git a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/compact_mojang_registries/VanillaRegistriesMixin.java b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/compact_mojang_registries/VanillaRegistriesMixin.java
+index 97fdcc912942cd2fc5d455bb7a2cd72190d1502f..f3f4203cd9f4a64b5f2230f1742f0bb5b5799ac3 100644
+--- a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/compact_mojang_registries/VanillaRegistriesMixin.java
++++ b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/compact_mojang_registries/VanillaRegistriesMixin.java
+@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.Mixin;
+ public class VanillaRegistriesMixin {
+     private static HolderLookup.Provider STATIC_PROVIDER;
+ 
+-    @WrapMethod(method = "createLookup")
++    @WrapMethod(method = "createWorldLookup")
+     private static HolderLookup.Provider modernfix$memoizeLookup(Operation<HolderLookup.Provider> original) {
+         synchronized (VanillaRegistries.class) {
+             if (STATIC_PROVIDER == null) {
+diff --git a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/release_protochunks/ImposterProtoChunkMixin.java b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/release_protochunks/ImposterProtoChunkMixin.java
+index e97d27d376c030f0c353ab1857e09be5712a54ba..c5130249b729384ec061dbdb5dcdb5799b0db35c 100644
+--- a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/release_protochunks/ImposterProtoChunkMixin.java
++++ b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/release_protochunks/ImposterProtoChunkMixin.java
+@@ -6,17 +6,11 @@ import net.minecraft.core.BlockPos;
+ import net.minecraft.world.level.block.entity.BlockEntity;
+ import net.minecraft.world.level.chunk.ImposterProtoChunk;
+ import org.embeddedt.modernfix.ModernFix;
+-import org.spongepowered.asm.mixin.Final;
+ import org.spongepowered.asm.mixin.Mixin;
+-import org.spongepowered.asm.mixin.Shadow;
+ import org.spongepowered.asm.mixin.injection.At;
+ 
+ @Mixin(ImposterProtoChunk.class)
+ public class ImposterProtoChunkMixin {
+-    @Shadow
+-    @Final
+-    private boolean allowWrites;
+-
+     /**
+      * @author embeddedt
+      * @reason This is a workaround for a very complicated and subtle vanilla issue. Vanilla uses ImposterProtoChunk as
+@@ -36,7 +30,7 @@ public class ImposterProtoChunkMixin {
+      */
+     @ModifyExpressionValue(method = "getBlockEntity", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/chunk/LevelChunk;getBlockEntity(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/entity/BlockEntity;"))
+     private BlockEntity avoidLeakingLiveBE(BlockEntity original, @Local(ordinal = 0, argsOnly = true) BlockPos pos) {
+-        if (!this.allowWrites && original != null && original.getLevel() != null) {
++        if (original != null && original.getLevel() != null) {
+             ModernFix.LOGGER.debug("Blocked accessing the main level BlockEntity at {} from the ImposterProtoChunk wrapper, as this is unsafe during worldgen.", pos, new Exception("Stacktrace"));
+             return null;
+         } else {
+diff --git a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/suspend_integrated_server_during_load/IntegratedServerMixin.java b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/suspend_integrated_server_during_load/IntegratedServerMixin.java
+index 36aa2cc2ec7840f3c4d087d6565ebb219f0e113c..165108684c922b698b372ec14ca5d733cc5e7ca7 100644
+--- a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/suspend_integrated_server_during_load/IntegratedServerMixin.java
++++ b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/suspend_integrated_server_during_load/IntegratedServerMixin.java
+@@ -10,6 +10,7 @@ import net.minecraft.server.MinecraftServer;
+ import net.minecraft.server.Services;
+ import net.minecraft.server.WorldStem;
+ import net.minecraft.server.level.progress.LevelLoadListener;
++import net.minecraft.server.notifications.NotificationManager;
+ import net.minecraft.server.packs.repository.PackRepository;
+ import net.minecraft.world.level.gamerules.GameRules;
+ import net.minecraft.world.level.storage.LevelStorageSource;
+@@ -35,8 +36,8 @@ public abstract class IntegratedServerMixin extends MinecraftServer implements I
+     private int mfix$numTickServerCalls = 0;
+     private final AtomicBoolean mfix$hasPrimaryClientJoined = new AtomicBoolean(false);
+ 
+-    public IntegratedServerMixin(Thread serverThread, LevelStorageSource.LevelStorageAccess storageSource, PackRepository packRepository, WorldStem worldStem, Optional<GameRules> gameRules, Proxy proxy, DataFixer fixerUpper, Services services, LevelLoadListener levelLoadListener, boolean propagatesCrashes) {
+-        super(serverThread, storageSource, packRepository, worldStem, gameRules, proxy, fixerUpper, services, levelLoadListener, propagatesCrashes);
++    public IntegratedServerMixin(Thread serverThread, LevelStorageSource.LevelStorageAccess storageSource, PackRepository packRepository, WorldStem worldStem, Optional<GameRules> gameRules, Proxy proxy, DataFixer fixerUpper, Services services, LevelLoadListener levelLoadListener, boolean propagatesCrashes, NotificationManager notificationManager, long minRekeyTimeMs) {
++        super(serverThread, storageSource, packRepository, worldStem, gameRules, proxy, fixerUpper, services, levelLoadListener, propagatesCrashes, notificationManager, minRekeyTimeMs);
+     }
+ 
+     /**
+diff --git a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/ticking_chunk_alloc/ChunkAccessMixin.java b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/ticking_chunk_alloc/ChunkAccessMixin.java
+index a5952a5defa71588360ce8082ed554a84a2dffc9..d7bcd7adbe79ea243b7dcd410dd12ea89051fc9a 100644
+--- a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/ticking_chunk_alloc/ChunkAccessMixin.java
++++ b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/ticking_chunk_alloc/ChunkAccessMixin.java
+@@ -11,7 +11,7 @@ import java.util.Map;
+ 
+ @Mixin(value = ChunkAccess.class, priority = 800)
+ public class ChunkAccessMixin {
+-    @Shadow @Final private Map<?, ?> structuresRefences;
++    @Shadow @Final private Map<?, ?> structureReferences;
+     private Map<?, ?> mfix$structureRefsView;
+ 
+     /**
+@@ -24,12 +24,12 @@ public class ChunkAccessMixin {
+      */
+     @Overwrite
+     public Map<?, ?> getAllReferences() {
+-        if(this.structuresRefences.isEmpty()) {
++        if(this.structureReferences.isEmpty()) {
+             return Collections.emptyMap();
+         }
+         Map<?, ?> view = this.mfix$structureRefsView;
+         if(view == null) {
+-            this.mfix$structureRefsView = view = Collections.unmodifiableMap(this.structuresRefences);
++            this.mfix$structureRefsView = view = Collections.unmodifiableMap(this.structureReferences);
+         }
+         return view;
+     }
