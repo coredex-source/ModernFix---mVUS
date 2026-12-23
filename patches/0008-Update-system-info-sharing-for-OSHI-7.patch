@@ -1,0 +1,64 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: coredex-source <73810221+coredex-source@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 22:35:47 +0530
+Subject: [PATCH] Update system info sharing for OSHI 7
+
+
+diff --git a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/background_system_info/GLXMixin.java b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/background_system_info/GLXMixin.java
+index c018d61ba6c500bdd23283742073d5ca2dbc7df0..1875aa88071d3ffea6477eb7c92e479762f6d6d8 100644
+--- a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/background_system_info/GLXMixin.java
++++ b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/background_system_info/GLXMixin.java
+@@ -1,3 +1,4 @@
++//? if <26.3 {
+ package org.embeddedt.modernfix.common.mixin.perf.background_system_info;
+ 
+ import com.mojang.blaze3d.platform.GLX;
+@@ -19,3 +20,4 @@ public class GLXMixin {
+         return SharedSystemInfo.get();
+     }
+ }
++//?}
+diff --git a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/background_system_info/SystemReportMixin.java b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/background_system_info/SystemReportMixin.java
+index aa39f3736a6c1794272839eb40ba3912dc49a98f..dfebbe3fd03dd5565470a1628d50900f7895f745 100644
+--- a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/background_system_info/SystemReportMixin.java
++++ b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/background_system_info/SystemReportMixin.java
+@@ -5,12 +5,22 @@ import org.embeddedt.modernfix.util.SharedSystemInfo;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.injection.At;
+ import org.spongepowered.asm.mixin.injection.Redirect;
++//? if <26.4
+ import oshi.SystemInfo;
++//? if >=26.4
++//import oshi.spi.SystemInfoProvider;
+ 
+ @Mixin(SystemReport.class)
+ public class SystemReportMixin {
++    //? if <26.4 {
+     @Redirect(method = "*", at = @At(value = "NEW", target = "oshi/SystemInfo", remap = false), require = 1)
+     private SystemInfo useSharedSystemInfo() {
+         return SharedSystemInfo.get();
+     }
++    //?} else {
++    /*@Redirect(method = "*", at = @At(value = "INVOKE", target = "Loshi/spi/SystemInfoFactory;create()Loshi/spi/SystemInfoProvider;", remap = false), require = 1)
++    private SystemInfoProvider useSharedSystemInfo() {
++        return SharedSystemInfo.get();
++    }
++    *///?}
+ }
+diff --git a/src/main/java/org/embeddedt/modernfix/util/SharedSystemInfo.java b/src/main/java/org/embeddedt/modernfix/util/SharedSystemInfo.java
+index 39a859f3b496cc56a04aa5d3ed4c9169920afeb2..3669c8edee8a0ddebc9ff15808f42a349e11a7fa 100644
+--- a/src/main/java/org/embeddedt/modernfix/util/SharedSystemInfo.java
++++ b/src/main/java/org/embeddedt/modernfix/util/SharedSystemInfo.java
+@@ -1,6 +1,12 @@
+ package org.embeddedt.modernfix.util;
++//~ if >=26.4 'SystemInfo INSTANCE = new SystemInfo();' -> 'SystemInfoProvider INSTANCE = SystemInfoFactory.create();', 'static SystemInfo get()' -> 'static SystemInfoProvider get()' as _
+ 
++//? if <26.4
+ import oshi.SystemInfo;
++//? if >=26.4 {
++/*import oshi.spi.SystemInfoFactory;
++import oshi.spi.SystemInfoProvider;
++*///?}
+ 
+ /**
+  * OSHI caches hardware facts per instance, and some (the CPU identity on Linux runs lshw) take over a second.

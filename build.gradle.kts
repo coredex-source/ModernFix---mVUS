@@ -151,19 +151,35 @@ tasks.register<UpdateUpstream>("updateUpstream") {
     propertiesFile = layout.projectDirectory.file("gradle.properties")
 }
 
+val upstreamVersions = providers.gradleProperty("upstream_versions").get().split(",").map { it.trim() }
+
 val buildUpstream by tasks.registering(Exec::class) {
-    description = "Builds the patched project in upstream/."
+    description = "Builds the patched project in upstream/ for every version in upstream_versions."
     if (!upstream.dir(".git").asFile.exists()) {
         dependsOn(applyPatches)
     }
     mustRunAfter(applyPatches)
     workingDir(upstream)
     val windows = System.getProperty("os.name").startsWith("Windows")
-    commandLine(if (windows) listOf("cmd", "/c", "gradlew.bat", "build") else listOf("./gradlew", "build"))
-    val oldJars = fileTree(upstream.dir("build/libs"))
+    val buildTasks = upstreamVersions.map { ":$it:build" }
+    commandLine(if (windows) listOf("cmd", "/c", "gradlew.bat") + buildTasks else listOf("./gradlew") + buildTasks)
+    val oldJars = files(upstreamVersions.map { upstream.dir("versions/$it/build/libs") }).asFileTree
     doFirst {
         oldJars.forEach { it.delete() }
     }
+}
+
+tasks.register<Exec>("publishMods") {
+    group = "publishing"
+    description = "Publishes the jars for every version in upstream_versions to Modrinth and CurseForge."
+    if (!upstream.dir(".git").asFile.exists()) {
+        dependsOn(applyPatches)
+    }
+    mustRunAfter(applyPatches, buildUpstream)
+    workingDir(upstream)
+    val windows = System.getProperty("os.name").startsWith("Windows")
+    val publishTasks = upstreamVersions.map { ":$it:publishMods" }
+    commandLine(if (windows) listOf("cmd", "/c", "gradlew.bat") + publishTasks else listOf("./gradlew") + publishTasks)
 }
 
 tasks.register<Delete>("clean") {
@@ -176,8 +192,10 @@ tasks.register<Copy>("build") {
     group = "build"
     description = "Builds the mod jar into build/libs."
     dependsOn(buildUpstream)
-    from(upstream.dir("build/libs")) {
-        include("modernfix-neoforge-*.jar")
+    upstreamVersions.forEach { version ->
+        from(upstream.dir("versions/$version/build/libs")) {
+            include("modernfix-neoforge-*.jar")
+        }
     }
     into(layout.buildDirectory.dir("libs"))
 }

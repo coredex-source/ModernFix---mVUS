@@ -1,0 +1,57 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: coredex-source <73810221+coredex-source@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 22:52:12 +0530
+Subject: [PATCH] Publish to the mVUS Modrinth and CurseForge projects
+
+
+diff --git a/build.gradle.kts b/build.gradle.kts
+index 73bbe2a866758fcb5fedc4e5da865882bcb2fd64..238cca2be19fe07ff1e30f48e487d5f524964a9e 100644
+--- a/build.gradle.kts
++++ b/build.gradle.kts
+@@ -432,10 +432,10 @@ tasks.named("build") {
+ 
+ publishMods {
+     file.set(tasks.named<Jar>(finalJarTask).flatMap { it.archiveFile })
+-    displayName.set(tasks.named<Jar>(finalJarTask).flatMap { it.archiveFileName })
++    displayName.set("ModernFix-mVUS ${project.version}")
+     // Publish the top entry only if it is this release's, so a push without one doesn't repeat the previous notes.
+     val release = gitVersion.get().substringBefore('+')
+-    changelog = providers.fileContents(rootProject.layout.projectDirectory.file("CHANGELOG.md")).asText.map { text ->
++    val upstreamChangelog = providers.fileContents(rootProject.layout.projectDirectory.file("CHANGELOG.md")).asText.map { text ->
+         val top = text.split(Regex("^# ", RegexOption.MULTILINE)).getOrNull(1)
+         if (top != null && top.substringBefore('\n').trim() == release) {
+             top.substringAfter('\n').trim()
+@@ -443,22 +443,28 @@ publishMods {
+             "See the [changelog](https://github.com/embeddedt/ModernFix/blob/stonecutter/CHANGELOG.md) for changes."
+         }
+     }
++    changelog = providers.environmentVariable("MVUS_CHANGELOG").map { it.trim() }.filter { it.isNotEmpty() }.orElse(upstreamChangelog)
+     type = STABLE
++    dryRun = providers.environmentVariable("MODRINTH_TOKEN").zip(providers.environmentVariable("CURSEFORGE_TOKEN")) { modrinth, curseforge ->
++        modrinth.isBlank() || curseforge.isBlank()
++    }.orElse(true)
+ 
+     modLoaders.add(loader)
++    val supportedVersions = property("supported_minecraft_versions").toString().split(",").map { it.trim() }
+ 
+     curseforge {
+-        projectId = "790626"
+-        projectSlug = "modernfix"
++        projectId = "1367508"
++        projectSlug = "modernfix-mvus"
+         accessToken = providers.environmentVariable("CURSEFORGE_TOKEN")
+-        minecraftVersions.add(minecraft_version)
++        minecraftVersions.addAll(supportedVersions)
++        displayName.set(tasks.named<Jar>(finalJarTask).flatMap { it.archiveFileName }.map { it.removeSuffix(".jar") })
+         client = true
+         server = true
+     }
+     modrinth {
+-        projectId = "nmDcB62a"
++        projectId = "TjSm1wrD"
+         accessToken = providers.environmentVariable("MODRINTH_TOKEN")
+-        minecraftVersions.add(minecraft_version)
++        minecraftVersions.addAll(supportedVersions)
+         environment = CLIENT_OR_SERVER_PREFERS_BOTH
+     }
+ }

@@ -1,0 +1,86 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: coredex-source <73810221+coredex-source@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 22:35:47 +0530
+Subject: [PATCH] Update dynamic resources
+
+
+diff --git a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/dynamic_resources/MixinClientHooks.java b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/dynamic_resources/MixinClientHooks.java
+index f06755ce2a3c18aa4ef83bc340c3ba648d87d068..6e11e15519f8990dc476dddeec3d832bdf14e1ec 100644
+--- a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/dynamic_resources/MixinClientHooks.java
++++ b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/dynamic_resources/MixinClientHooks.java
+@@ -1,5 +1,6 @@
+ //? if >=26.1 {
+ /*package org.embeddedt.modernfix.common.mixin.perf.dynamic_resources;
++//~ if >=26.3 'bakeEvent.getTextureGetter(), bakeEvent' -> 'bakeEvent.getMaterialBaker(), bakeEvent.getBlockAtlasPreparations(), bakeEvent.getItemAtlasPreparations(), bakeEvent' as _
+ 
+ import com.google.common.base.Stopwatch;
+ import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+diff --git a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/dynamic_resources/MixinClientNeoForgeMod.java b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/dynamic_resources/MixinClientNeoForgeMod.java
+index 0cd612420be97d11410e1df1dd8a5f2e77e0265e..4deb2b27b5e2e60a54a25f8f4672b036dbb5ca95 100644
+--- a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/dynamic_resources/MixinClientNeoForgeMod.java
++++ b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/dynamic_resources/MixinClientNeoForgeMod.java
+@@ -1,5 +1,6 @@
+ //? if >=26.1 {
+ /*package org.embeddedt.modernfix.common.mixin.perf.dynamic_resources;
++//~ if >=26.3 'method = "lambda$new$7"' -> 'method = "name=/^lambda.new.[0-9]+$/ desc=/DefaultDataComponentsBoundEvent/"' as _
+ 
+ import net.minecraft.client.renderer.item.ItemModel;
+ import net.minecraft.client.resources.model.ModelManager;
+diff --git a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/dynamic_resources/MixinModelBakery.java b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/dynamic_resources/MixinModelBakery.java
+index 09cb05ef6b931ec3202ae23d52dba963d0580836..a01d1bf59f78d200976cc94529865d7cb074013c 100644
+--- a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/dynamic_resources/MixinModelBakery.java
++++ b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/dynamic_resources/MixinModelBakery.java
+@@ -12,8 +12,6 @@ import org.embeddedt.modernfix.dynresources.DynamicRegistryMap;
+ import org.objectweb.asm.Opcodes;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.injection.At;
+-import org.spongepowered.asm.mixin.injection.Constant;
+-import org.spongepowered.asm.mixin.injection.ModifyConstant;
+ import org.spongepowered.asm.mixin.injection.Redirect;
+ import org.spongepowered.asm.mixin.injection.Slice;
+ 
+@@ -22,6 +20,10 @@ import java.util.concurrent.CompletableFuture;
+ import java.util.concurrent.Executor;
+ import java.util.function.BiConsumer;
+ import java.util.function.BiFunction;
++//? if <26.3 {
++import org.spongepowered.asm.mixin.injection.Constant;
++import org.spongepowered.asm.mixin.injection.ModifyConstant;
++//?}
+ 
+ @Mixin(ModelBakery.class)
+ @ClientOnlyMixin
+@@ -57,9 +59,11 @@ public class MixinModelBakery {
+      * @author embeddedt
+      * @reason We want log4j to print the stacktrace and not just the exception message
+      ^/
++    //? if <26.3 {
+     @ModifyConstant(method = "lambda$bakeModels$0", constant = @Constant(stringValue = "Unable to bake model: '{}': {}"))
+     private static String showFullException(String prefix) {
+         return "Unable to bake model: '{}'";
+     }
++    //?}
+ }
+ *///?}
+diff --git a/src/main/java/org/embeddedt/modernfix/dynresources/DynamicModelSystem.java b/src/main/java/org/embeddedt/modernfix/dynresources/DynamicModelSystem.java
+index 05c9e21c4e6bf6cf6898f865f69ec2457e622890..4a2cfcba96faaae50e5f205c3738f177ec4362aa 100644
+--- a/src/main/java/org/embeddedt/modernfix/dynresources/DynamicModelSystem.java
++++ b/src/main/java/org/embeddedt/modernfix/dynresources/DynamicModelSystem.java
+@@ -1,5 +1,6 @@
+ /*!stonecutter-disabled
+ package org.embeddedt.modernfix.dynresources;
++//~ if >=26.4 '.builtInRegistryHolder().getKey()' -> '.builtInRegistryHolder().key()' as _
+ 
+ import com.google.common.cache.CacheBuilder;
+ import com.google.common.cache.CacheLoader;
+diff --git a/src/main/java/org/embeddedt/modernfix/dynresources/ModelBakeEventHelper.java b/src/main/java/org/embeddedt/modernfix/dynresources/ModelBakeEventHelper.java
+index 5aefb70803e3670d0187b366ed0f76b1e27c4a09..fe421429f0b64751b36b8a59f3f35ba2a18e65a9 100644
+--- a/src/main/java/org/embeddedt/modernfix/dynresources/ModelBakeEventHelper.java
++++ b/src/main/java/org/embeddedt/modernfix/dynresources/ModelBakeEventHelper.java
+@@ -1,5 +1,6 @@
+ /*!stonecutter-disabled
+ package org.embeddedt.modernfix.dynresources;
++//~ if >=26.4 '.builtInRegistryHolder().getKey()' -> '.builtInRegistryHolder().key()' as _
+ 
+ import com.google.common.collect.Collections2;
+ import com.google.common.collect.ImmutableMap;

@@ -1,0 +1,420 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: coredex-source <73810221+coredex-source@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 22:35:47 +0530
+Subject: [PATCH] Update worldgen mixins
+
+
+diff --git a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/optimize_surface_rules/BiomeConditionSourceMixin.java b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/optimize_surface_rules/BiomeConditionSourceMixin.java
+index e8b76142ebf289dc7aa178b526d182d95ee95d5c..96f1b3998eb40740ccbd8f4264e04f71bd353112 100644
+--- a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/optimize_surface_rules/BiomeConditionSourceMixin.java
++++ b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/optimize_surface_rules/BiomeConditionSourceMixin.java
+@@ -1,3 +1,4 @@
++//? if <26.2 {
+ package org.embeddedt.modernfix.common.mixin.perf.optimize_surface_rules;
+ 
+ import net.minecraft.resources.ResourceKey;
+@@ -60,3 +61,4 @@ public class BiomeConditionSourceMixin {
+         return true;
+     }
+ }
++//?}
+diff --git a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/optimize_surface_rules/BiomeManagerAccessor.java b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/optimize_surface_rules/BiomeManagerAccessor.java
+index 7a6cf192f744689fb9f1573a03c405c99812678f..2c7b7e66252ab84925df858808e1bb91e78f8600 100644
+--- a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/optimize_surface_rules/BiomeManagerAccessor.java
++++ b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/optimize_surface_rules/BiomeManagerAccessor.java
+@@ -1,8 +1,11 @@
+ package org.embeddedt.modernfix.common.mixin.perf.optimize_surface_rules;
++//~ if >=26.3 'BiomeManager.NoiseBiomeSource mfix$getBiomeSource' -> 'BiomeResolver mfix$getBiomeSource' as _
+ 
+ import net.minecraft.world.level.biome.BiomeManager;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.gen.Accessor;
++//? if >=26.3
++//import net.minecraft.world.level.biome.BiomeResolver;
+ 
+ @Mixin(BiomeManager.class)
+ public interface BiomeManagerAccessor {
+diff --git a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/optimize_surface_rules/NamespacedSurfaceRuleSourceMixin.java b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/optimize_surface_rules/NamespacedSurfaceRuleSourceMixin.java
+index cee7269b260759343ccbd5cd88379b380f8e39c6..10de11e664112cef85db36202069b5eb5e66a97a 100644
+--- a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/optimize_surface_rules/NamespacedSurfaceRuleSourceMixin.java
++++ b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/optimize_surface_rules/NamespacedSurfaceRuleSourceMixin.java
+@@ -1,3 +1,4 @@
++//? if <26.2 {
+ package org.embeddedt.modernfix.common.mixin.perf.optimize_surface_rules;
+ //~ if >=26.1 '.location().getNamespace()' -> '.identifier().getNamespace()' as _
+ 
+@@ -93,3 +94,4 @@ public class NamespacedSurfaceRuleSourceMixin {
+         }
+     }
+ }
++//?}
+diff --git a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/optimize_surface_rules/NoiseBasedChunkGeneratorMixin.java b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/optimize_surface_rules/NoiseBasedChunkGeneratorMixin.java
+index 2bb88f551b75f05054d490a4af53b9e54063641b..8c32dc6f0c18c194fdd46f5f0698fe944d50d1d9 100644
+--- a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/optimize_surface_rules/NoiseBasedChunkGeneratorMixin.java
++++ b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/optimize_surface_rules/NoiseBasedChunkGeneratorMixin.java
+@@ -1,3 +1,4 @@
++//? if <26.2 {
+ package org.embeddedt.modernfix.common.mixin.perf.optimize_surface_rules;
+ 
+ import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
+@@ -76,3 +77,4 @@ public class NoiseBasedChunkGeneratorMixin {
+         }
+     }
+ }
++//?}
+diff --git a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/optimize_surface_rules/SurfaceRulesContextMixin.java b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/optimize_surface_rules/SurfaceRulesContextMixin.java
+index 07e03efa84b162a087e7dd680094adc58563dbb3..7f79307f03935f1da4ad376bde52e2c2b2b8a24a 100644
+--- a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/optimize_surface_rules/SurfaceRulesContextMixin.java
++++ b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/optimize_surface_rules/SurfaceRulesContextMixin.java
+@@ -1,3 +1,4 @@
++//? if <26.2 {
+ package org.embeddedt.modernfix.common.mixin.perf.optimize_surface_rules;
+ 
+ import net.minecraft.resources.ResourceKey;
+@@ -25,3 +26,4 @@ public class SurfaceRulesContextMixin implements ExtendedSurfaceContext {
+         return this.mfix$possibleBiomes;
+     }
+ }
++//?}
+diff --git a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/optimize_surface_rules/SurfaceSystemMixin.java b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/optimize_surface_rules/SurfaceSystemMixin.java
+index 9a3a8e64eab2f9013bb352c25ae11516d2387f60..1674bc4450da67b5e5c72af0374fafb4b5b11c69 100644
+--- a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/optimize_surface_rules/SurfaceSystemMixin.java
++++ b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/optimize_surface_rules/SurfaceSystemMixin.java
+@@ -5,18 +5,11 @@ import com.llamalad7.mixinextras.sugar.Share;
+ import com.llamalad7.mixinextras.sugar.ref.LocalRef;
+ import net.minecraft.core.BlockPos;
+ import net.minecraft.core.Holder;
+-import net.minecraft.core.Registry;
+ import net.minecraft.world.level.biome.Biome;
+ import net.minecraft.world.level.biome.BiomeManager;
+ import net.minecraft.world.level.chunk.BlockColumn;
+ import net.minecraft.world.level.chunk.ChunkAccess;
+-import net.minecraft.world.level.levelgen.NoiseChunk;
+-import net.minecraft.world.level.levelgen.RandomState;
+-import net.minecraft.world.level.levelgen.SurfaceRules;
+-import net.minecraft.world.level.levelgen.SurfaceSystem;
+-import net.minecraft.world.level.levelgen.WorldGenerationContext;
+ import org.embeddedt.modernfix.world.gen.ChunkBiomeLookup;
+-import org.embeddedt.modernfix.world.gen.ExtendedSurfaceContext;
+ import org.embeddedt.modernfix.world.gen.PrefetchingBlockColumn;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.injection.At;
+@@ -26,13 +19,30 @@ import org.spongepowered.asm.mixin.injection.Redirect;
+ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+ 
+ import java.util.function.Function;
++//? if <26.2 {
++import net.minecraft.world.level.levelgen.SurfaceRules;
++import org.embeddedt.modernfix.world.gen.ExtendedSurfaceContext;
++//?}
++//? if <26.3
++import net.minecraft.world.level.levelgen.SurfaceSystem;
++//? if >=26.3
++//import net.minecraft.world.level.levelgen.material.MaterialSystem;
+ 
++//? if <26.3
+ @Mixin(value = SurfaceSystem.class, priority = 2000)
++//? if >=26.3
++//@Mixin(value = MaterialSystem.class, priority = 2000)
+ public class SurfaceSystemMixin {
+     private static final ThreadLocal<ChunkBiomeLookup> MFIX_LOOKUP_CACHE = ThreadLocal.withInitial(ChunkBiomeLookup::new);
+     private static final ThreadLocal<PrefetchingBlockColumn> MFIX_BLOCK_COLUMN = new ThreadLocal<>();
+ 
++    //? if <26.2 {
+     @ModifyArg(method = "buildSurface", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/levelgen/SurfaceRules$Context;<init>(Lnet/minecraft/world/level/levelgen/SurfaceSystem;Lnet/minecraft/world/level/levelgen/RandomState;Lnet/minecraft/world/level/chunk/ChunkAccess;Lnet/minecraft/world/level/levelgen/NoiseChunk;Ljava/util/function/Function;Lnet/minecraft/core/Registry;Lnet/minecraft/world/level/levelgen/WorldGenerationContext;)V"), index = 4)
++    //?} elif <26.3 {
++    /*@ModifyArg(method = "buildSurface", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/levelgen/SurfaceRules$Context;<init>(Lnet/minecraft/world/level/levelgen/SurfaceSystem;Lnet/minecraft/world/level/levelgen/RandomState;Lnet/minecraft/world/level/chunk/ChunkAccess;Lnet/minecraft/world/level/levelgen/NoiseChunk;Ljava/util/function/Function;Lnet/minecraft/world/level/levelgen/WorldGenerationContext;Ljava/util/Set;)V"), index = 4)
++    *///?} else {
++    /*@ModifyArg(method = "buildSurface", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/levelgen/material/MaterialRuleContext;<init>(Lnet/minecraft/world/level/levelgen/material/MaterialSystem;Lnet/minecraft/world/level/levelgen/RandomState;Lnet/minecraft/world/level/levelgen/densityfunction/DensityVolume;Lnet/minecraft/world/level/levelgen/densityfunction/DensitySamplerSet;Ljava/util/function/Function;Lnet/minecraft/world/level/levelgen/WorldGenerationContext;Ljava/util/Set;)V"), index = 4)
++    *///?}
+     private Function<BlockPos, Holder<Biome>> useFasterLookup(Function<BlockPos, Holder<Biome>> biomeGetter,
+                                                               @Local(ordinal = 0, argsOnly = true) BiomeManager manager,
+                                                               @Local(ordinal = 0, argsOnly = true) ChunkAccess chunk,
+@@ -51,13 +61,15 @@ public class SurfaceSystemMixin {
+         }
+     }
+ 
++    //? if <26.2 {
+     @Inject(method = "buildSurface", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/levelgen/SurfaceRules$RuleSource;apply(Ljava/lang/Object;)Ljava/lang/Object;", ordinal = 0))
+     private void injectBiomesOnContext(CallbackInfo ci, @Local(ordinal = 0) SurfaceRules.Context surfacerules$context) {
+         ((ExtendedSurfaceContext)(Object) surfacerules$context).mfix$applyPossibleBiomes();
+     }
++    //?}
+ 
+     @Inject(method = "buildSurface", at = @At("TAIL"))
+-    private void finishAndDisposeLookups(RandomState randomState, BiomeManager biomeManager, Registry<Biome> biomes, boolean p_224652_, WorldGenerationContext context, ChunkAccess chunk, NoiseChunk noiseChunk, SurfaceRules.RuleSource ruleSource, CallbackInfo ci) {
++    private void finishAndDisposeLookups(CallbackInfo ci) {
+         MFIX_LOOKUP_CACHE.get().dispose();
+         var column = MFIX_BLOCK_COLUMN.get();
+         if (column != null) {
+@@ -75,7 +87,13 @@ public class SurfaceSystemMixin {
+         }
+     }
+ 
++    //? if <26.2 {
+     @Inject(method = "buildSurface", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/levelgen/SurfaceRules$Context;<init>(Lnet/minecraft/world/level/levelgen/SurfaceSystem;Lnet/minecraft/world/level/levelgen/RandomState;Lnet/minecraft/world/level/chunk/ChunkAccess;Lnet/minecraft/world/level/levelgen/NoiseChunk;Ljava/util/function/Function;Lnet/minecraft/core/Registry;Lnet/minecraft/world/level/levelgen/WorldGenerationContext;)V"))
++    //?} elif <26.3 {
++    /*@Inject(method = "buildSurface", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/levelgen/SurfaceRules$Context;<init>(Lnet/minecraft/world/level/levelgen/SurfaceSystem;Lnet/minecraft/world/level/levelgen/RandomState;Lnet/minecraft/world/level/chunk/ChunkAccess;Lnet/minecraft/world/level/levelgen/NoiseChunk;Ljava/util/function/Function;Lnet/minecraft/world/level/levelgen/WorldGenerationContext;Ljava/util/Set;)V"))
++    *///?} else {
++    /*@Inject(method = "buildSurface", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/levelgen/material/MaterialRuleContext;<init>(Lnet/minecraft/world/level/levelgen/material/MaterialSystem;Lnet/minecraft/world/level/levelgen/RandomState;Lnet/minecraft/world/level/levelgen/densityfunction/DensityVolume;Lnet/minecraft/world/level/levelgen/densityfunction/DensitySamplerSet;Ljava/util/function/Function;Lnet/minecraft/world/level/levelgen/WorldGenerationContext;Ljava/util/Set;)V"))
++    *///?}
+     private void captureRealBlockColumn(CallbackInfo ci, @Local(ordinal = 0) LocalRef<BlockColumn> column,
+                                         @Local(ordinal = 0, argsOnly = true) ChunkAccess chunk,
+                                         @Share("prefetchColumn") LocalRef<PrefetchingBlockColumn> prefetchRef) {
+@@ -89,8 +107,8 @@ public class SurfaceSystemMixin {
+     }
+ 
+     @Inject(method = "buildSurface", at = @At(value = "INVOKE", target = "Lnet/minecraft/core/BlockPos$MutableBlockPos;setZ(I)Lnet/minecraft/core/BlockPos$MutableBlockPos;", ordinal = 0, shift = At.Shift.AFTER))
+-    private void prefetchBlockArray(RandomState randomState, BiomeManager biomeManager, Registry<Biome> biomes, boolean p_224652_,
+-                                    WorldGenerationContext context, ChunkAccess chunk, NoiseChunk noiseChunk, SurfaceRules.RuleSource ruleSource, CallbackInfo ci,
++    private void prefetchBlockArray(CallbackInfo ci,
++                                    @Local(ordinal = 0, argsOnly = true) ChunkAccess chunk,
+                                     @Local(ordinal = 0) BlockColumn column,
+                                     @Local(ordinal = 0) BlockPos.MutableBlockPos cursor) {
+         ((PrefetchingBlockColumn)column).prefetch(chunk, cursor.getX() & 15, cursor.getZ() & 15);
+diff --git a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/worldgen_allocation/ClimateRTreeMixin.java b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/worldgen_allocation/ClimateRTreeMixin.java
+index 61dbc42c25a615206a6e4a5178eadc06c04cdfb7..9464db45bc41135fb218c08d8c2d6d0843a1bf57 100644
+--- a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/worldgen_allocation/ClimateRTreeMixin.java
++++ b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/worldgen_allocation/ClimateRTreeMixin.java
+@@ -5,6 +5,11 @@ import net.minecraft.world.level.biome.Climate;
+ import org.embeddedt.modernfix.world.gen.ClimateRTreeBuilder;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.Overwrite;
++//? if >=26.3 {
++/*import org.spongepowered.asm.mixin.injection.At;
++import org.spongepowered.asm.mixin.injection.Inject;
++import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
++*///?}
+ 
+ import java.util.List;
+ 
+@@ -21,4 +26,13 @@ public class ClimateRTreeMixin {
+         }
+         return new Climate.RTree<>(ClimateRTreeBuilder.build(points));
+     }
++
++    //? if >=26.3 {
++    /*@Inject(method = "create(Ljava/util/List;I)Lnet/minecraft/world/level/biome/Climate$RTree;", at = @At("HEAD"), cancellable = true)
++    private static <T> void mfix$createWithChildrenPerNode(List<Pair<Climate.ParameterPoint, T>> points, int childrenPerNode, CallbackInfoReturnable<Climate.RTree<T>> cir) {
++        if (childrenPerNode == 19 && !points.isEmpty()) {
++            cir.setReturnValue(new Climate.RTree<>(ClimateRTreeBuilder.build(points)));
++        }
++    }
++    *///?}
+ }
+diff --git a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/worldgen_allocation/DensityFunctionsHolderHolderMixin.java b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/worldgen_allocation/DensityFunctionsHolderHolderMixin.java
+index 0df7a0cbac9f236832f3b8170ad8e5e18e2160c8..d2ec06194726d9946e80c47ffef7691d4da85feb 100644
+--- a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/worldgen_allocation/DensityFunctionsHolderHolderMixin.java
++++ b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/worldgen_allocation/DensityFunctionsHolderHolderMixin.java
+@@ -1,4 +1,6 @@
++//? if <26.3 {
+ package org.embeddedt.modernfix.common.mixin.perf.worldgen_allocation;
++//~ if >=26.2 '@WrapMethod(method = "mapAll")' -> '@WrapMethod(method = "mapChildren")' as _
+ 
+ import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+@@ -23,3 +25,4 @@ public class DensityFunctionsHolderHolderMixin {
+         return result;
+     }
+ }
++//?}
+diff --git a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/worldgen_allocation/NoiseChunkMixin.java b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/worldgen_allocation/NoiseChunkMixin.java
+index 6a3920d0e49764e5caae963b11b31521bc497afa..7943c88a6a8849bc4040d12d6aad68c9300f7550 100644
+--- a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/worldgen_allocation/NoiseChunkMixin.java
++++ b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/worldgen_allocation/NoiseChunkMixin.java
+@@ -1,3 +1,4 @@
++//? if <26.3 {
+ package org.embeddedt.modernfix.common.mixin.perf.worldgen_allocation;
+ 
+ import net.minecraft.world.level.levelgen.DensityFunction;
+@@ -36,3 +37,4 @@ public abstract class NoiseChunkMixin {
+         return mfix$getWrapVisitor();
+     }
+ }
++//?}
+diff --git a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/worldgen_allocation/SequenceRuleMixin.java b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/worldgen_allocation/SequenceRuleMixin.java
+index dd084385c3c7936a86aa9968ee40b215480e6c78..021dbfc83847c703ae118211356a5c1689b30610 100644
+--- a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/worldgen_allocation/SequenceRuleMixin.java
++++ b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/worldgen_allocation/SequenceRuleMixin.java
+@@ -1,3 +1,4 @@
++//? if <26.3 {
+ package org.embeddedt.modernfix.common.mixin.perf.worldgen_allocation;
+ 
+ import net.minecraft.world.level.block.state.BlockState;
+@@ -30,3 +31,4 @@ public class SequenceRuleMixin {
+         return null;
+     }
+ }
++//?}
+diff --git a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/worldgen_allocation/SplineCoordinateMixin.java b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/worldgen_allocation/SplineCoordinateMixin.java
+index 339e82654c9da2b882cdc4d1b380c608c64b79d0..22932dcb7ea626120dccbab9e45037c226f3deee 100644
+--- a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/worldgen_allocation/SplineCoordinateMixin.java
++++ b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/worldgen_allocation/SplineCoordinateMixin.java
+@@ -1,4 +1,6 @@
++//? if <26.3 {
+ package org.embeddedt.modernfix.common.mixin.perf.worldgen_allocation;
++//~ if >=26.2 '"mapAll"' -> '"mapChildren"', '.function().value();' -> '.function();' as _
+ 
+ import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+@@ -23,3 +25,4 @@ public class SplineCoordinateMixin {
+         return result;
+     }
+ }
++//?}
+diff --git a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/worldgen_allocation/SurfaceRulesContextMixin.java b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/worldgen_allocation/SurfaceRulesContextMixin.java
+index c2be9c3df1e2a3d03562481422deaf7cf9953cba..b570f61d9f169e272d906c352622c6570ee1a314 100644
+--- a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/worldgen_allocation/SurfaceRulesContextMixin.java
++++ b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/worldgen_allocation/SurfaceRulesContextMixin.java
+@@ -1,3 +1,4 @@
++//? if <26.2 {
+ package org.embeddedt.modernfix.common.mixin.perf.worldgen_allocation;
+ 
+ import net.minecraft.core.BlockPos;
+@@ -48,3 +49,4 @@ public class SurfaceRulesContextMixin {
+         this.stoneDepthAbove = stoneDepthAbove;
+     }
+ }
++//?}
+diff --git a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/worldgen_allocation/SurfaceRulesMixin.java b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/worldgen_allocation/SurfaceRulesMixin.java
+index 4635a560d750f8972441f43e22f7d1bbfd0df9e3..a65b1c247916f148eb41f2486bc812fb15f27289 100644
+--- a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/worldgen_allocation/SurfaceRulesMixin.java
++++ b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/worldgen_allocation/SurfaceRulesMixin.java
+@@ -1,8 +1,10 @@
+ package org.embeddedt.modernfix.common.mixin.perf.worldgen_allocation;
++//~ if >=26.3 'SurfaceRules.LazyCondition {' -> 'MaterialRuleContext.LazyYCondition {', 'SurfaceRules.Context context' -> 'MaterialRuleContext context', 'net.minecraft.world.level.levelgen.SurfaceRules;' -> 'net.minecraft.world.level.levelgen.material.MaterialRuleContext;' as _
+ 
+ import net.minecraft.world.level.levelgen.SurfaceRules;
+ import org.spongepowered.asm.mixin.Mixin;
+ 
++//? if <26.3 {
+ @Mixin(targets = {
+         "net/minecraft/world/level/levelgen/SurfaceRules$BiomeConditionSource$1BiomeCondition",
+         "net/minecraft/world/level/levelgen/SurfaceRules$StoneDepthCheck$1StoneDepthCondition",
+@@ -10,6 +12,15 @@ import org.spongepowered.asm.mixin.Mixin;
+         "net/minecraft/world/level/levelgen/SurfaceRules$WaterConditionSource$1WaterCondition",
+         "net/minecraft/world/level/levelgen/SurfaceRules$YConditionSource$1YCondition",
+ })
++//?} else {
++/*@Mixin(targets = {
++        "net/minecraft/world/level/levelgen/material/condition/BiomeCondition$1",
++        "net/minecraft/world/level/levelgen/material/condition/StoneDepthCondition$1",
++        "net/minecraft/world/level/levelgen/material/condition/VerticalGradientCondition$1",
++        "net/minecraft/world/level/levelgen/material/condition/WaterCondition$1",
++        "net/minecraft/world/level/levelgen/material/condition/YCondition$1",
++})
++*///?}
+ public abstract class SurfaceRulesMixin extends SurfaceRules.LazyCondition {
+     protected SurfaceRulesMixin(SurfaceRules.Context context) {
+         super(context);
+diff --git a/src/main/java/org/embeddedt/modernfix/world/gen/ChunkBiomeLookup.java b/src/main/java/org/embeddedt/modernfix/world/gen/ChunkBiomeLookup.java
+index 65f4c066ff1b7216ffd20fb5732448e76642595f..5c3ac6e55745975454159e3a415a0dbec3389714 100644
+--- a/src/main/java/org/embeddedt/modernfix/world/gen/ChunkBiomeLookup.java
++++ b/src/main/java/org/embeddedt/modernfix/world/gen/ChunkBiomeLookup.java
+@@ -1,4 +1,6 @@
++//? if <26.4 {
+ package org.embeddedt.modernfix.world.gen;
++//~ if >=26.3 'BiomeManager.NoiseBiomeSource source' -> 'BiomeResolver source' as _
+ 
+ import net.minecraft.core.BlockPos;
+ import net.minecraft.core.Holder;
+@@ -11,6 +13,8 @@ import net.minecraft.world.level.chunk.ChunkAccess;
+ 
+ import java.util.Arrays;
+ import java.util.function.Function;
++//? if >=26.3
++//import net.minecraft.world.level.biome.BiomeResolver;
+ 
+ /**
+  * Drop-in replacement for {@code biomeManager::getBiome} in SurfaceSystem.buildSurface.
+@@ -267,3 +271,4 @@ public class ChunkBiomeLookup implements Function<BlockPos, Holder<Biome>> {
+         return biomes[closestIdx];
+     }
+ }
++//?}
+diff --git a/src/main/java/org/embeddedt/modernfix/world/gen/ClimateRTreeBuilder.java b/src/main/java/org/embeddedt/modernfix/world/gen/ClimateRTreeBuilder.java
+index 7769e754240927b317a846386e6c41f230012a8d..38ded8be34f8d2416c7bf5ced5c0a190b3ee176b 100644
+--- a/src/main/java/org/embeddedt/modernfix/world/gen/ClimateRTreeBuilder.java
++++ b/src/main/java/org/embeddedt/modernfix/world/gen/ClimateRTreeBuilder.java
+@@ -1,4 +1,5 @@
+ package org.embeddedt.modernfix.world.gen;
++//~ if >=26.3 '<= 6)' -> '<= 19)', '6.0D' -> '19.0D' as _
+ 
+ import com.mojang.datafixers.util.Pair;
+ import net.minecraft.world.level.biome.Climate;
+diff --git a/src/main/java/org/embeddedt/modernfix/world/gen/ExtendedSurfaceContext.java b/src/main/java/org/embeddedt/modernfix/world/gen/ExtendedSurfaceContext.java
+index 7312051a14aa1967d3f37d4fbd62209fd03b9380..edc6d178d5479f25378b3df1a123fb06fd09a0a6 100644
+--- a/src/main/java/org/embeddedt/modernfix/world/gen/ExtendedSurfaceContext.java
++++ b/src/main/java/org/embeddedt/modernfix/world/gen/ExtendedSurfaceContext.java
+@@ -1,3 +1,4 @@
++//? if <26.2 {
+ package org.embeddedt.modernfix.world.gen;
+ 
+ import net.minecraft.resources.ResourceKey;
+@@ -14,3 +15,4 @@ public interface ExtendedSurfaceContext {
+ 
+     void mfix$applyPossibleBiomes();
+ }
++//?}
+diff --git a/src/main/java/org/embeddedt/modernfix/world/gen/HeightInvariance.java b/src/main/java/org/embeddedt/modernfix/world/gen/HeightInvariance.java
+index d69005e905ef5ce0d5946f5e248592dba7a5ec3b..49a71672217d52144e2398fefe3119cde3ee10f6 100644
+--- a/src/main/java/org/embeddedt/modernfix/world/gen/HeightInvariance.java
++++ b/src/main/java/org/embeddedt/modernfix/world/gen/HeightInvariance.java
+@@ -1,4 +1,6 @@
++//? if <26.3 {
+ package org.embeddedt.modernfix.world.gen;
++//~ if >=26.2 'CubicSpline<DensityFunctions.Spline.Point, DensityFunctions.Spline.Coordinate>' -> 'CubicSpline<DensityFunctions.Spline.Coordinate>', 'Multipoint<DensityFunctions.Spline.Point, DensityFunctions.Spline.Coordinate>' -> 'Multipoint<DensityFunctions.Spline.Coordinate>', 'coordinate().function().value(), seen)' -> 'coordinate().function(), seen)' as _
+ 
+ import net.minecraft.util.CubicSpline;
+ import net.minecraft.world.level.levelgen.DensityFunction;
+@@ -80,3 +82,4 @@ public final class HeightInvariance {
+         return false;
+     }
+ }
++//?}
+diff --git a/src/main/java/org/embeddedt/modernfix/world/gen/MemoizingDensityVisitor.java b/src/main/java/org/embeddedt/modernfix/world/gen/MemoizingDensityVisitor.java
+index 21ede6832eff36ed565033b253bb53307cd1b28b..6c12515a723da514f09344c0331eba8b8fce748f 100644
+--- a/src/main/java/org/embeddedt/modernfix/world/gen/MemoizingDensityVisitor.java
++++ b/src/main/java/org/embeddedt/modernfix/world/gen/MemoizingDensityVisitor.java
+@@ -1,3 +1,4 @@
++//? if <26.3 {
+ package org.embeddedt.modernfix.world.gen;
+ 
+ import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
+@@ -31,3 +32,4 @@ public final class MemoizingDensityVisitor implements DensityFunction.Visitor {
+         return this.delegate.visitNoise(noise);
+     }
+ }
++//?}
+diff --git a/src/main/java/org/embeddedt/modernfix/world/gen/PositionalBiomeGetter.java b/src/main/java/org/embeddedt/modernfix/world/gen/PositionalBiomeGetter.java
+index 6b109dcf1866b164fb9f5a0e6ab64db5e2c55c7a..b0118183f1984bd4111f0ae305f4b8ab04851442 100644
+--- a/src/main/java/org/embeddedt/modernfix/world/gen/PositionalBiomeGetter.java
++++ b/src/main/java/org/embeddedt/modernfix/world/gen/PositionalBiomeGetter.java
+@@ -1,3 +1,4 @@
++//? if <26.2 {
+ package org.embeddedt.modernfix.world.gen;
+ 
+ import net.minecraft.core.BlockPos;
+@@ -34,3 +35,4 @@ public class PositionalBiomeGetter implements Supplier<Holder<Biome>> {
+         return biome;
+     }
+ }
++//?}
+diff --git a/src/main/java/org/embeddedt/modernfix/world/gen/PrefetchingBlockColumn.java b/src/main/java/org/embeddedt/modernfix/world/gen/PrefetchingBlockColumn.java
+index 715712da987b91b9bda64b6ff77052e3f12f3bc1..a823bb24a390e34eb9c994124d767d915bf57310 100644
+--- a/src/main/java/org/embeddedt/modernfix/world/gen/PrefetchingBlockColumn.java
++++ b/src/main/java/org/embeddedt/modernfix/world/gen/PrefetchingBlockColumn.java
+@@ -1,5 +1,8 @@
++//? if <26.4 {
+ package org.embeddedt.modernfix.world.gen;
+ //~ if >=26.1 'getMinBuildHeight()' -> 'getMinY()', 'chunk.getPos().x,' -> 'chunk.getPos().x(),', 'chunk.getPos().z,' -> 'chunk.getPos().z(),' as _
++//~ if >=26.2 'markPosForPostprocessing(' -> 'markPosForPostProcessing(' as _
++//~ if >=26.3 'oldState.blocksMotion() != state.blocksMotion()' -> 'Heightmap.Types.OCEAN_FLOOR_WG.isOpaque().test(oldState) != Heightmap.Types.OCEAN_FLOOR_WG.isOpaque().test(state)' as _
+ 
+ import net.minecraft.core.BlockPos;
+ import net.minecraft.core.SectionPos;
+@@ -125,3 +128,4 @@ public class PrefetchingBlockColumn implements BlockColumn {
+         }
+     }
+ }
++//?}

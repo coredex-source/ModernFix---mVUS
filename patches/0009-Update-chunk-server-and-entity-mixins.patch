@@ -1,0 +1,245 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: coredex-source <73810221+coredex-source@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 22:35:47 +0530
+Subject: [PATCH] Update chunk, server and entity mixins
+
+
+diff --git a/src/main/java/org/embeddedt/modernfix/common/mixin/feature/cause_lag_by_disabling_threads/ChunkRenderDispatcherMixin.java b/src/main/java/org/embeddedt/modernfix/common/mixin/feature/cause_lag_by_disabling_threads/ChunkRenderDispatcherMixin.java
+index c18d6473ac1b5edfe06f45a6e0f9edabf40b9fd1..2f7f109a5a402d48c0753b78d62cf5df4a64b51d 100644
+--- a/src/main/java/org/embeddedt/modernfix/common/mixin/feature/cause_lag_by_disabling_threads/ChunkRenderDispatcherMixin.java
++++ b/src/main/java/org/embeddedt/modernfix/common/mixin/feature/cause_lag_by_disabling_threads/ChunkRenderDispatcherMixin.java
+@@ -1,17 +1,22 @@
+ package org.embeddedt.modernfix.common.mixin.feature.cause_lag_by_disabling_threads;
+ 
+ //~ if neoforge 'chunk.ChunkRenderDispatcher;' -> 'chunk.SectionRenderDispatcher;', '(ChunkRenderDispatcher.class)' -> '(SectionRenderDispatcher.class)' as _
++//~ if >=26.2 'private static final Executor MFIX_CHUNK_BUILD_EXECUTOR = new ThreadPoolExecutor(1, computeNumThreads(), 0L, TimeUnit.SECONDS, new LinkedBlockingQueue<>());' -> 'private static final TracingExecutor MFIX_CHUNK_BUILD_EXECUTOR = new TracingExecutor(new ThreadPoolExecutor(1, computeNumThreads(), 0L, TimeUnit.SECONDS, new LinkedBlockingQueue<>()));', 'private static Executor replaceExecutor(Executor old)' -> 'private static TracingExecutor replaceExecutor(TracingExecutor old)' as _
+ import net.minecraft.client.renderer.chunk.ChunkRenderDispatcher;
+ import org.embeddedt.modernfix.annotation.ClientOnlyMixin;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.injection.At;
+ import org.spongepowered.asm.mixin.injection.ModifyVariable;
+ 
+-import java.util.concurrent.Executor;
+ import java.util.concurrent.LinkedBlockingQueue;
+ import java.util.concurrent.ThreadPoolExecutor;
+ import java.util.concurrent.TimeUnit;
+ 
++//? if <26.2
++import java.util.concurrent.Executor;
++//? if >=26.2
++//import net.minecraft.TracingExecutor;
++
+ @Mixin(ChunkRenderDispatcher.class)
+ @ClientOnlyMixin
+ public class ChunkRenderDispatcherMixin {
+diff --git a/src/main/java/org/embeddedt/modernfix/common/mixin/feature/integrated_server_lockstep/IntegratedServerMixin.java b/src/main/java/org/embeddedt/modernfix/common/mixin/feature/integrated_server_lockstep/IntegratedServerMixin.java
+index 4141841da041256728e1c6c0233a8a17141c44c5..5462e547b932c50b14480fc15cd5202f72a7bf27 100644
+--- a/src/main/java/org/embeddedt/modernfix/common/mixin/feature/integrated_server_lockstep/IntegratedServerMixin.java
++++ b/src/main/java/org/embeddedt/modernfix/common/mixin/feature/integrated_server_lockstep/IntegratedServerMixin.java
+@@ -22,6 +22,8 @@ import net.minecraft.server.level.progress.ChunkProgressListenerFactory;
+ import net.minecraft.server.level.progress.LevelLoadListener;
+ import net.minecraft.world.level.gamerules.GameRules;
+ *///?}
++//? if >=26.2
++//import net.minecraft.server.notifications.NotificationManager;
+ 
+ @Mixin(IntegratedServer.class)
+ @ClientOnlyMixin
+@@ -49,10 +51,18 @@ public abstract class IntegratedServerMixin extends MinecraftServer implements I
+     public IntegratedServerMixin(Thread serverThread, LevelStorageSource.LevelStorageAccess storageSource, PackRepository packRepository, WorldStem worldStem, Proxy proxy, DataFixer fixerUpper, Services services, ChunkProgressListenerFactory progressListenerFactory) {
+         super(serverThread, storageSource, packRepository, worldStem, proxy, fixerUpper, services, progressListenerFactory);
+     }
+-    //?} else {
++    //?} elif <26.2 {
+     /*public IntegratedServerMixin(Thread serverThread, LevelStorageSource.LevelStorageAccess storageSource, PackRepository packRepository, WorldStem worldStem, Optional<GameRules> gameRules, Proxy proxy, DataFixer fixerUpper, Services services, LevelLoadListener levelLoadListener, boolean propagatesCrashes) {
+         super(serverThread, storageSource, packRepository, worldStem, gameRules, proxy, fixerUpper, services, levelLoadListener, propagatesCrashes);
+     }
++    *///?} elif <26.4 {
++    /*public IntegratedServerMixin(Thread serverThread, LevelStorageSource.LevelStorageAccess storageSource, PackRepository packRepository, WorldStem worldStem, Optional<GameRules> gameRules, Proxy proxy, DataFixer fixerUpper, Services services, LevelLoadListener levelLoadListener, boolean propagatesCrashes, NotificationManager notificationManager) {
++        super(serverThread, storageSource, packRepository, worldStem, gameRules, proxy, fixerUpper, services, levelLoadListener, propagatesCrashes, notificationManager);
++    }
++    *///?} else {
++    /*public IntegratedServerMixin(Thread serverThread, LevelStorageSource.LevelStorageAccess storageSource, PackRepository packRepository, WorldStem worldStem, Optional<GameRules> gameRules, Proxy proxy, DataFixer fixerUpper, Services services, LevelLoadListener levelLoadListener, boolean propagatesCrashes, NotificationManager notificationManager, long minRekeyTimeMs) {
++        super(serverThread, storageSource, packRepository, worldStem, gameRules, proxy, fixerUpper, services, levelLoadListener, propagatesCrashes, notificationManager, minRekeyTimeMs);
++    }
+     *///?}
+ 
+     @Override
+diff --git a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/cache_strongholds/ConcentricRingsStructurePlacementMixin.java b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/cache_strongholds/ConcentricRingsStructurePlacementMixin.java
+index b1a510160f01c2b8c937bc37875a01aed71bcdf3..e7771465888a4a3805e64fe66dca4facaed2b703 100644
+--- a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/cache_strongholds/ConcentricRingsStructurePlacementMixin.java
++++ b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/cache_strongholds/ConcentricRingsStructurePlacementMixin.java
+@@ -1,4 +1,5 @@
+ package org.embeddedt.modernfix.common.mixin.perf.cache_strongholds;
++//~ if >=26.3 'placement/StructurePlacement$FrequencyReductionMethod;' -> 'placement/AbstractSpreadingStructurePlacement$FrequencyReductionMethod;' as _
+ 
+ import net.minecraft.world.level.chunk.ChunkGeneratorStructureState;
+ import net.minecraft.world.level.levelgen.structure.placement.ConcentricRingsStructurePlacement;
+diff --git a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/compact_imposterprotochunks/ImposterProtoChunkMixin.java b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/compact_imposterprotochunks/ImposterProtoChunkMixin.java
+index 36829c705cce98eda981370eaa9f2fb74de94b1f..a2d94253f282614cead6ae6e5e0809e9cbc1d15b 100644
+--- a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/compact_imposterprotochunks/ImposterProtoChunkMixin.java
++++ b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/compact_imposterprotochunks/ImposterProtoChunkMixin.java
+@@ -1,4 +1,5 @@
+ package org.embeddedt.modernfix.common.mixin.perf.compact_imposterprotochunks;
++//~ if >=26.4 'LevelChunk wrapped, boolean allowWrites, CallbackInfo ci' -> 'LevelChunk wrapped, CallbackInfo ci' as _
+ 
+ import net.minecraft.world.level.chunk.ImposterProtoChunk;
+ import net.minecraft.world.level.chunk.LevelChunk;
+diff --git a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/compact_mojang_registries/VanillaRegistriesMixin.java b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/compact_mojang_registries/VanillaRegistriesMixin.java
+index 97fdcc912942cd2fc5d455bb7a2cd72190d1502f..d9084878cadd0bca84314ec20ad4dde9017b2bdc 100644
+--- a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/compact_mojang_registries/VanillaRegistriesMixin.java
++++ b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/compact_mojang_registries/VanillaRegistriesMixin.java
+@@ -1,4 +1,5 @@
+ package org.embeddedt.modernfix.common.mixin.perf.compact_mojang_registries;
++//~ if >=26.3 '@WrapMethod(method = "createLookup")' -> '@WrapMethod(method = "createWorldLookup")' as _
+ 
+ import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+diff --git a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/dedicated_reload_executor/MinecraftMixin.java b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/dedicated_reload_executor/MinecraftMixin.java
+index 91d824c029ff0a17a02da2d303b4ab4da3d63d21..4b37aad29cf119fc80de8e2dc8613504582d2f87 100644
+--- a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/dedicated_reload_executor/MinecraftMixin.java
++++ b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/dedicated_reload_executor/MinecraftMixin.java
+@@ -1,6 +1,7 @@
+ package org.embeddedt.modernfix.common.mixin.perf.dedicated_reload_executor;
+ 
+-//~ if neoforge 'reloadResourcePacks(Z)' -> 'reloadResourcePacks(ZLnet/minecraft/client/Minecraft$GameLoadCookie;)' as _
++//~ if neoforge && <26.2 'reloadResourcePacks(Z)' -> 'reloadResourcePacks(ZLnet/minecraft/client/Minecraft$GameLoadCookie;)' as _
++//~ if >=26.2 'reloadResourcePacks(Z)' -> 'reloadResourcePacks(ZLnet/minecraft/client/GameLoadCookie;)' as _
+ import net.minecraft.client.Minecraft;
+ import org.embeddedt.modernfix.ModernFix;
+ import org.embeddedt.modernfix.annotation.ClientOnlyMixin;
+diff --git a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/faster_biome_lookups/ServerLevelMixin.java b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/faster_biome_lookups/ServerLevelMixin.java
+index f8b5f410e43f123721b5c68a9555553d11b03d89..7846a97cc2571285188ae9de03693e2443bdf7d6 100644
+--- a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/faster_biome_lookups/ServerLevelMixin.java
++++ b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/faster_biome_lookups/ServerLevelMixin.java
+@@ -2,7 +2,6 @@ package org.embeddedt.modernfix.common.mixin.perf.faster_biome_lookups;
+ 
+ //~ if neoforge 'chunk.ChunkStatus;' -> 'chunk.status.ChunkStatus;' as _
+ import net.minecraft.core.Holder;
+-import net.minecraft.core.QuartPos;
+ import net.minecraft.server.level.ServerChunkCache;
+ import net.minecraft.server.level.ServerLevel;
+ import net.minecraft.world.level.LevelReader;
+@@ -12,6 +11,10 @@ import net.minecraft.world.level.chunk.ChunkStatus;
+ import net.minecraft.world.level.chunk.LevelChunk;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.Shadow;
++//? if <26.4
++import net.minecraft.core.QuartPos;
++//? if >=26.4
++//import net.minecraft.core.SectionPos;
+ 
+ @Mixin(ServerLevel.class)
+ public abstract class ServerLevelMixin implements LevelReader {
+@@ -19,6 +22,7 @@ public abstract class ServerLevelMixin implements LevelReader {
+     public abstract ServerChunkCache getChunkSource();
+ 
+     // The chunk cache only matches the exact status, so the default BIOMES lookup misses loaded chunks cached as FULL.
++    //? if <26.4 {
+     @Override
+     public Holder<Biome> getNoiseBiome(int x, int y, int z) {
+         int chunkX = QuartPos.toSection(x);
+@@ -30,4 +34,17 @@ public abstract class ServerLevelMixin implements LevelReader {
+         ChunkAccess chunk = this.getChunkSource().getChunk(chunkX, chunkZ, ChunkStatus.BIOMES, false);
+         return chunk != null ? chunk.getNoiseBiome(x, y, z) : this.getUncachedNoiseBiome(x, y, z);
+     }
++    //?} else {
++    /*@Override
++    public Holder<Biome> getBiome(int x, int y, int z) {
++        int chunkX = SectionPos.blockToSectionCoord(x);
++        int chunkZ = SectionPos.blockToSectionCoord(z);
++        LevelChunk loaded = this.getChunkSource().getChunkNow(chunkX, chunkZ);
++        if (loaded != null) {
++            return loaded.getBiome(x, y, z);
++        }
++        ChunkAccess chunk = this.getChunkSource().getChunk(chunkX, chunkZ, ChunkStatus.BIOMES, false);
++        return chunk != null ? chunk.getBiome(x, y, z) : this.getUncachedBiome(x, y, z);
++    }
++    *///?}
+ }
+diff --git a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/release_protochunks/ImposterProtoChunkMixin.java b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/release_protochunks/ImposterProtoChunkMixin.java
+index e97d27d376c030f0c353ab1857e09be5712a54ba..fcfb03823e9506e17ec099718b05f9049062b732 100644
+--- a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/release_protochunks/ImposterProtoChunkMixin.java
++++ b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/release_protochunks/ImposterProtoChunkMixin.java
+@@ -1,4 +1,5 @@
+ package org.embeddedt.modernfix.common.mixin.perf.release_protochunks;
++//~ if >=26.4 '!this.allowWrites && original != null' -> 'original != null' as _
+ 
+ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+ import com.llamalad7.mixinextras.sugar.Local;
+@@ -6,16 +7,20 @@ import net.minecraft.core.BlockPos;
+ import net.minecraft.world.level.block.entity.BlockEntity;
+ import net.minecraft.world.level.chunk.ImposterProtoChunk;
+ import org.embeddedt.modernfix.ModernFix;
+-import org.spongepowered.asm.mixin.Final;
+ import org.spongepowered.asm.mixin.Mixin;
+-import org.spongepowered.asm.mixin.Shadow;
+ import org.spongepowered.asm.mixin.injection.At;
++//? if <26.4 {
++import org.spongepowered.asm.mixin.Final;
++import org.spongepowered.asm.mixin.Shadow;
++//?}
+ 
+ @Mixin(ImposterProtoChunk.class)
+ public class ImposterProtoChunkMixin {
++    //? if <26.4 {
+     @Shadow
+     @Final
+     private boolean allowWrites;
++    //?}
+ 
+     /**
+      * @author embeddedt
+diff --git a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/skip_enclosed_water_ticks/LevelChunkMixin.java b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/skip_enclosed_water_ticks/LevelChunkMixin.java
+index c6e4c9035ce49cad572705daddd91a8a4be72006..b6dabfc51b984bb1fbe703323087fcb0f7556ebf 100644
+--- a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/skip_enclosed_water_ticks/LevelChunkMixin.java
++++ b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/skip_enclosed_water_ticks/LevelChunkMixin.java
+@@ -1,4 +1,5 @@
+ package org.embeddedt.modernfix.common.mixin.perf.skip_enclosed_water_ticks;
++//~ if >=26.4 'cursor, Fluids.WATER, Direction.DOWN)' -> 'cursor, Fluids.WATER.getSource(), Direction.DOWN)', 'cursor, Fluids.FLOWING_WATER, Direction.DOWN)' -> 'cursor, Fluids.WATER.getFlowing(8), Direction.DOWN)' as _
+ 
+ import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
+ import net.minecraft.core.BlockPos;
+diff --git a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/suspend_integrated_server_during_load/IntegratedServerMixin.java b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/suspend_integrated_server_during_load/IntegratedServerMixin.java
+index 2d0feab571a2d6585a456753b6d779f4453ff1a9..ebad7852084384557603f8d6768fb1376ef50a44 100644
+--- a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/suspend_integrated_server_during_load/IntegratedServerMixin.java
++++ b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/suspend_integrated_server_during_load/IntegratedServerMixin.java
+@@ -29,6 +29,8 @@ import net.minecraft.server.level.progress.ChunkProgressListenerFactory;
+ import net.minecraft.server.level.progress.LevelLoadListener;
+ import net.minecraft.world.level.gamerules.GameRules;
+ *///?}
++//? if >=26.2
++//import net.minecraft.server.notifications.NotificationManager;
+ 
+ @Mixin(IntegratedServer.class)
+ @ClientOnlyMixin
+@@ -43,10 +45,18 @@ public abstract class IntegratedServerMixin extends MinecraftServer implements I
+     public IntegratedServerMixin(Thread serverThread, LevelStorageSource.LevelStorageAccess storageSource, PackRepository packRepository, WorldStem worldStem, Proxy proxy, DataFixer fixerUpper, Services services, ChunkProgressListenerFactory progressListenerFactory) {
+         super(serverThread, storageSource, packRepository, worldStem, proxy, fixerUpper, services, progressListenerFactory);
+     }
+-    //?} else {
++    //?} elif <26.2 {
+     /*public IntegratedServerMixin(Thread serverThread, LevelStorageSource.LevelStorageAccess storageSource, PackRepository packRepository, WorldStem worldStem, Optional<GameRules> gameRules, Proxy proxy, DataFixer fixerUpper, Services services, LevelLoadListener levelLoadListener, boolean propagatesCrashes) {
+         super(serverThread, storageSource, packRepository, worldStem, gameRules, proxy, fixerUpper, services, levelLoadListener, propagatesCrashes);
+     }
++    *///?} elif <26.4 {
++    /*public IntegratedServerMixin(Thread serverThread, LevelStorageSource.LevelStorageAccess storageSource, PackRepository packRepository, WorldStem worldStem, Optional<GameRules> gameRules, Proxy proxy, DataFixer fixerUpper, Services services, LevelLoadListener levelLoadListener, boolean propagatesCrashes, NotificationManager notificationManager) {
++        super(serverThread, storageSource, packRepository, worldStem, gameRules, proxy, fixerUpper, services, levelLoadListener, propagatesCrashes, notificationManager);
++    }
++    *///?} else {
++    /*public IntegratedServerMixin(Thread serverThread, LevelStorageSource.LevelStorageAccess storageSource, PackRepository packRepository, WorldStem worldStem, Optional<GameRules> gameRules, Proxy proxy, DataFixer fixerUpper, Services services, LevelLoadListener levelLoadListener, boolean propagatesCrashes, NotificationManager notificationManager, long minRekeyTimeMs) {
++        super(serverThread, storageSource, packRepository, worldStem, gameRules, proxy, fixerUpper, services, levelLoadListener, propagatesCrashes, notificationManager, minRekeyTimeMs);
++    }
+     *///?}
+ 
+     /**
+diff --git a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/ticking_chunk_alloc/ChunkAccessMixin.java b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/ticking_chunk_alloc/ChunkAccessMixin.java
+index a5952a5defa71588360ce8082ed554a84a2dffc9..c5606a49eb3fc54918741c73aa272917d7842cc6 100644
+--- a/src/main/java/org/embeddedt/modernfix/common/mixin/perf/ticking_chunk_alloc/ChunkAccessMixin.java
++++ b/src/main/java/org/embeddedt/modernfix/common/mixin/perf/ticking_chunk_alloc/ChunkAccessMixin.java
+@@ -1,4 +1,5 @@
+ package org.embeddedt.modernfix.common.mixin.perf.ticking_chunk_alloc;
++//~ if >=26.3 'structuresRefences' -> 'structureReferences' as _
+ 
+ import net.minecraft.world.level.chunk.ChunkAccess;
+ import org.spongepowered.asm.mixin.Final;

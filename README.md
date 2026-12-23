@@ -2,7 +2,7 @@
 
 ModernFix-mVUS is a fork of ModernFix that will release Modernfix versions for any version that is not supported by the official mod. When the official mod updates to a specific minecraft version this fork will skip releasing that version.
 
-This branch patches upstream's 26.1 branch to ease maintenance.
+This branch patches upstream's stonecutter branch to ease maintenance and builds Minecraft 26.2, 26.3 and 26.4.1.
 
 ## Downloads
 

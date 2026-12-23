@@ -1,0 +1,145 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: coredex-source <73810221+coredex-source@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 22:35:47 +0530
+Subject: [PATCH] Add 26.2, 26.3 and 26.4.1 as Stonecutter versions
+
+
+diff --git a/build.gradle.kts b/build.gradle.kts
+index fe6c138c6e23df2ea2953a945442d400e92e59db..73bbe2a866758fcb5fedc4e5da865882bcb2fd64 100644
+--- a/build.gradle.kts
++++ b/build.gradle.kts
+@@ -16,6 +16,9 @@ val loader = property("mod_loader").toString()
+ val isForge = loader == "forge"
+ val mixinCompatibilityLevel = property("mixin_compatibility_level").toString()
+ val isAtLeast26_1 = stonecutter.eval(minecraft_version, ">=26.1")
++val isAtLeast26_2 = stonecutter.eval(minecraft_version, ">=26.2")
++val isAtLeast26_3 = stonecutter.eval(minecraft_version, ">=26.3")
++val isAtLeast26_4 = stonecutter.eval(minecraft_version, ">=26.4")
+ 
+ group = "org.embeddedt"
+ 
+@@ -63,6 +66,13 @@ stonecutter {
+         replace("Minecraft.getInstance().tell(", "Minecraft.getInstance().schedule(")
+     }
+ 
++    replacements.string(isAtLeast26_2) {
++        include("**/*.java")
++        replace("minecraft.setScreen(", "minecraft.gui.setScreen(")
++        replace("getInstance().setScreen(", "getInstance().gui.setScreen(")
++        replace("minecraft.screen", "minecraft.gui.screen()")
++    }
++
+     files.disable(
+         loader != "forge",
+         "org/embeddedt/modernfix/benchmark/",
+@@ -136,6 +146,16 @@ stonecutter {
+         !isAtLeast26_1,
+         "org/embeddedt/modernfix/dynresources/"
+     )
++    files.disable(
++        isAtLeast26_3,
++        "org/embeddedt/modernfix/common/mixin/feature/integrated_server_lockstep/",
++        "org/embeddedt/modernfix/common/mixin/perf/climate_column_cache/"
++    )
++    files.disable(
++        isAtLeast26_4,
++        "org/embeddedt/modernfix/common/mixin/bugfix/restore_old_dragon_movement/",
++        "org/embeddedt/modernfix/common/mixin/perf/optimize_surface_rules/"
++    )
+ }
+ 
+ val modDev: ModDevExtension = if (isForge) {
+diff --git a/settings.gradle.kts b/settings.gradle.kts
+index 268bdce2c37335d8b628e9a67812ae36aa36d38e..93322f412921875806dc2a1988e19a24a5390767 100644
+--- a/settings.gradle.kts
++++ b/settings.gradle.kts
+@@ -8,7 +8,7 @@ include("annotations")
+ 
+ stonecutter {
+     create(rootProject) {
+-        versions("1.20.1", "1.21.1", "26.1.2")
++        versions("1.20.1", "1.21.1", "26.1.2", "26.2", "26.3", "26.4.1")
+     }
+ }
+ 
+diff --git a/versions/26.2/gradle.properties b/versions/26.2/gradle.properties
+new file mode 100644
+index 0000000000000000000000000000000000000000..b8ff9482eb2774844211043381d9b595595f4ddb
+--- /dev/null
++++ b/versions/26.2/gradle.properties
+@@ -0,0 +1,21 @@
++mod_loader=neoforge
++java_version=25
++mixin_compatibility_level=JAVA_21
++forge_version=26.2.0.95
++parchment_version=2025.12.20
++parchment_mc_version=1.21.11
++refined_storage_version=4392788
++jei_version=27.3.0.12
++jei_minecraft_version=1.21.11
++rei_version=13.0.678
++ctm_version=5587515
++ldlib_version=5782845
++kubejs_version=2101.7.1-build.181
++rhino_version=2101.2.7-build.74
++supported_minecraft_versions=26.2
++fabric_api_version=0.102.1+1.21.1
++continuity_version=3.0.0-beta.4+1.20.2
++modmenu_version=11.0.3
++diagonal_fences_version=4558828
++spark_version=6225208
++terrablender_dependency=curse.maven:terrablender-neoforge-940057:8046313
+diff --git a/versions/26.3/gradle.properties b/versions/26.3/gradle.properties
+new file mode 100644
+index 0000000000000000000000000000000000000000..fef4c96b4e4a40f6f9aad27da80203f49476e526
+--- /dev/null
++++ b/versions/26.3/gradle.properties
+@@ -0,0 +1,21 @@
++mod_loader=neoforge
++java_version=25
++mixin_compatibility_level=JAVA_21
++forge_version=26.3.0.119
++parchment_version=2025.12.20
++parchment_mc_version=1.21.11
++refined_storage_version=4392788
++jei_version=27.3.0.12
++jei_minecraft_version=1.21.11
++rei_version=13.0.678
++ctm_version=5587515
++ldlib_version=5782845
++kubejs_version=2101.7.1-build.181
++rhino_version=2101.2.7-build.74
++supported_minecraft_versions=26.3
++fabric_api_version=0.102.1+1.21.1
++continuity_version=3.0.0-beta.4+1.20.2
++modmenu_version=11.0.3
++diagonal_fences_version=4558828
++spark_version=6225208
++terrablender_dependency=curse.maven:terrablender-neoforge-940057:8046313
+diff --git a/versions/26.4.1/gradle.properties b/versions/26.4.1/gradle.properties
+new file mode 100644
+index 0000000000000000000000000000000000000000..ce9ece3baefd3c657c696b367e7a6991f89a3c69
+--- /dev/null
++++ b/versions/26.4.1/gradle.properties
+@@ -0,0 +1,21 @@
++mod_loader=neoforge
++java_version=25
++mixin_compatibility_level=JAVA_21
++forge_version=26.4.1.5-beta
++parchment_version=2025.12.20
++parchment_mc_version=1.21.11
++refined_storage_version=4392788
++jei_version=27.3.0.12
++jei_minecraft_version=1.21.11
++rei_version=13.0.678
++ctm_version=5587515
++ldlib_version=5782845
++kubejs_version=2101.7.1-build.181
++rhino_version=2101.2.7-build.74
++supported_minecraft_versions=26.4,26.4.1
++fabric_api_version=0.102.1+1.21.1
++continuity_version=3.0.0-beta.4+1.20.2
++modmenu_version=11.0.3
++diagonal_fences_version=4558828
++spark_version=6225208
++terrablender_dependency=curse.maven:terrablender-neoforge-940057:8046313
