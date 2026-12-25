@@ -1,7 +1,6 @@
 package org.embeddedt.modernfix.spark;
 
 import com.google.common.util.concurrent.ThreadFactoryBuilder;
-import it.unimi.dsi.fastutil.objects.Object2ReferenceOpenHashMap;
 import me.lucko.spark.common.SparkPlatform;
 import me.lucko.spark.common.SparkPlugin;
 import me.lucko.spark.common.command.sender.CommandSender;
@@ -25,6 +24,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.logging.Level;
@@ -34,7 +34,7 @@ import java.util.stream.Stream;
 public class SparkLaunchProfiler {
     private static PlatformInfo platformInfo = new ModernFixPlatformInfo();
     private static CommandSender commandSender = new ModernFixCommandSender();
-    private static Map<String, Sampler> ongoingSamplers = new Object2ReferenceOpenHashMap<>();
+    private static Map<String, Sampler> ongoingSamplers = new ConcurrentHashMap<>();
     private static ExecutorService executor = Executors.newSingleThreadScheduledExecutor(new ThreadFactoryBuilder().setDaemon(true).setNameFormat("spark-modernfix-async-worker").build());
     private static final SparkPlatform platform = new SparkPlatform(new ModernFixSparkPlugin());
 
@@ -61,26 +61,47 @@ public class SparkLaunchProfiler {
             return;
         }
         if (!ongoingSamplers.containsKey(key)) {
-            Sampler sampler;
-            SamplerSettings settings = new SamplerSettings(SAMPLING_INTERVAL, ThreadDumper.ALL, ThreadGrouper.parseConfigSetting(THREAD_GROUPER).get(), -1, false, true);
             try {
-                if(USE_JAVA_SAMPLER_FOR_LAUNCH) {
-                    throw new UnsupportedOperationException();
-                }
-                sampler = new AsyncSampler(platform, settings, new SampleCollector.Execution(SAMPLING_INTERVAL));
-            } catch (UnsupportedOperationException e) {
-                sampler = new JavaSampler(platform, settings);
+                startSampler(key);
+            } catch (LinkageError e) {
+                logUnsupportedSpark(key, e);
             }
-            ongoingSamplers.put(key, sampler);
-            ModernFixMixinPlugin.instance.logger.warn("Profiler has started for stage [{}]...", key);
-            sampler.start();
-            /* the sampler swallows any exception thrown by its sampling task into this future, so make sure we log it */
-            sampler.getFuture().whenComplete((s, throwable) -> {
-                if(throwable != null) {
-                    ModernFixMixinPlugin.instance.logger.error("Profiler for stage [" + key + "] terminated abnormally", throwable);
-                }
-            });
         }
+    }
+
+    private static void startSampler(String key) {
+        Sampler sampler;
+        //? if <26.1 {
+        /*SamplerSettings settings = new SamplerSettings(SAMPLING_INTERVAL, ThreadDumper.ALL, ThreadGrouper.parseConfigSetting(THREAD_GROUPER).get(), -1, false);
+        *///?} elif >=26.1 {
+        SamplerSettings settings = new SamplerSettings(SAMPLING_INTERVAL, ThreadDumper.ALL, ThreadGrouper.parseConfigSetting(THREAD_GROUPER).get(), -1, false, true);
+        //?}
+        try {
+            if(USE_JAVA_SAMPLER_FOR_LAUNCH) {
+                throw new UnsupportedOperationException();
+            }
+            sampler = new AsyncSampler(platform, settings, new SampleCollector.Execution(SAMPLING_INTERVAL));
+        } catch (UnsupportedOperationException e) {
+            //? if <26.1 {
+            /*sampler = new JavaSampler(platform, settings, true, false);
+            *///?} elif >=26.1 {
+            sampler = new JavaSampler(platform, settings);
+            //?}
+        }
+        ongoingSamplers.put(key, sampler);
+        ModernFixMixinPlugin.instance.logger.warn("Profiler has started for stage [{}]...", key);
+        sampler.start();
+        Sampler startedSampler = sampler;
+        /* the sampler swallows any exception thrown by its sampling task into this future, so make sure we log it */
+        sampler.getFuture().whenComplete((s, throwable) -> {
+            if(throwable != null && ongoingSamplers.get(key) == startedSampler) {
+                ModernFixMixinPlugin.instance.logger.error("Profiler for stage [" + key + "] terminated abnormally", throwable);
+            }
+        });
+    }
+
+    private static void logUnsupportedSpark(String key, LinkageError e) {
+        ModernFixMixinPlugin.instance.logger.error("The profiler for stage [{}] could not be used because the installed version of Spark is not supported. Updating Spark may fix this.", key, e);
     }
 
     public static void stop(String key) {
@@ -94,11 +115,17 @@ public class SparkLaunchProfiler {
     private static void output(String key, Sampler sampler) {
         executor.execute(() -> {
             ModernFixMixinPlugin.instance.logger.warn("Stage [{}] profiler has stopped! Exporting results...", key);
-            SparkSamplerProtos.SamplerData output = sampler.toProto(platform, new Sampler.ExportProps()
-                    .creator(new CommandSender.Data(commandSender.getName(), commandSender.getUniqueId()))
-                    .comment("Stage: " + key)
-                    .mergeStrategy(MergeStrategy.SAME_METHOD)
-                    .classSourceLookup(platform::createClassSourceLookup));
+            SparkSamplerProtos.SamplerData output;
+            try {
+                output = sampler.toProto(platform, new Sampler.ExportProps()
+                        .creator(new CommandSender.Data(commandSender.getName(), commandSender.getUniqueId()))
+                        .comment("Stage: " + key)
+                        .mergeStrategy(MergeStrategy.SAME_METHOD)
+                        .classSourceLookup(platform::createClassSourceLookup));
+            } catch (LinkageError e) {
+                logUnsupportedSpark(key, e);
+                return;
+            }
             if (!SAVE_TO_FILE) {
                 try {
                     String urlKey = platform.getBytebinClient().postContent(output, MediaTypes.SPARK_SAMPLER_MEDIA_TYPE).key();
@@ -219,7 +246,9 @@ public class SparkLaunchProfiler {
             ModernFixMixinPlugin.instance.logger.warn(s);
         }
 
+        //? if >=26.1 {
         @Override
+        //?}
         public void log(Level level, String s, Throwable t) {
             ModernFixMixinPlugin.instance.logger.warn(s, t);
         }
