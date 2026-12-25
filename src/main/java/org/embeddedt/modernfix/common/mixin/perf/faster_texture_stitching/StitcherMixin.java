@@ -32,7 +32,9 @@ public class StitcherMixin<T extends Stitcher.Entry> {
     @Shadow @Final private int maxWidth;
     @Shadow @Final private int maxHeight;
 
+    //? if >=26.1 {
     @Shadow @Final private int padding;
+    //?}
 
     @Shadow @Final private static Comparator<Stitcher.Holder<?>> HOLDER_COMPARATOR;
     private List<StbStitcher.LoadableSpriteInfo<T>> loadableSpriteInfos;
@@ -81,7 +83,11 @@ public class StitcherMixin<T extends Stitcher.Entry> {
             return;
         ci.cancel();
         for(StbStitcher.LoadableSpriteInfo<T> info : loadableSpriteInfos) {
+            //? if <26.1 {
+            /*spriteLoader.load(info.info, info.x, info.y);
+            *///?} elif >=26.1 {
             spriteLoader.load(info.info, info.x, info.y, padding);
+            //?}
         }
     }
 }

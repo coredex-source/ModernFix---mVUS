@@ -1,7 +1,9 @@
 package org.embeddedt.modernfix;
 
 import net.minecraft.SharedConstants;
+//? if >=26.1 {
 import net.minecraft.TracingExecutor;
+//?}
 import net.minecraft.util.Util;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ChunkMap;
@@ -13,10 +15,12 @@ import org.embeddedt.modernfix.core.ModernFixMixinPlugin;
 import org.embeddedt.modernfix.platform.ModernFixPlatformHooks;
 import org.embeddedt.modernfix.resources.ReloadExecutor;
 import org.embeddedt.modernfix.util.ClassInfoManager;
-import org.spongepowered.asm.mixin.MixinEnvironment;
 
 import net.minecraft.client.Minecraft;
 import java.lang.management.ManagementFactory;
+//? if <26.1 {
+/*import java.util.concurrent.ExecutorService;
+*///?}
 
 // The value here should match an entry in the META-INF/mods.toml file
 public class ModernFix {
@@ -33,27 +37,41 @@ public class ModernFix {
     // Used to skip computing the blockstate caches twice
     public static boolean runningFirstInjection = false;
 
+    //? if <26.1 {
+    /*private static ExecutorService resourceReloadService = null;
+    *///?} elif >=26.1 {
     private static TracingExecutor resourceReloadService = null;
+    //?}
 
     static {
         if(ModernFixMixinPlugin.instance.isOptionEnabled("perf.dedicated_reload_executor.ReloadExecutor")) {
+            //? if <26.1 {
+            /*resourceReloadService = ReloadExecutor.createCustomResourceReloadExecutor();
+            *///?} elif >=26.1 {
             resourceReloadService = new TracingExecutor(ReloadExecutor.createCustomResourceReloadExecutor());
+            //?}
         } else {
             resourceReloadService = Util.backgroundExecutor();
         }
     }
 
+    //? if <26.1 {
+    /*public static ExecutorService resourceReloadExecutor() {
+    *///?} elif >=26.1 {
     public static TracingExecutor resourceReloadExecutor() {
+    //?}
         return resourceReloadService;
     }
 
     public static void runAuditIfRequested() {
         boolean auditAndExit = Boolean.getBoolean("modernfix.auditAndExit");
         if (auditAndExit || Boolean.getBoolean("modernfix.auditMixinsAtStart")) {
-            MixinEnvironment.getCurrentEnvironment().audit();
+            ModernFixMixinPlugin.auditMixins();
             if (auditAndExit) {
                 // Prevents Crash Assistant from treating mixin audit as a crash
-                Minecraft.getInstance().stop();
+                if (ModernFixPlatformHooks.INSTANCE.isClient()) {
+                    Minecraft.getInstance().stop();
+                }
                 System.exit(0);
             }
         }
@@ -61,7 +79,11 @@ public class ModernFix {
 
     public ModernFix() {
         INSTANCE = this;
+        //? if <26.1 {
+        /*if(ModernFixMixinPlugin.instance.isOptionEnabled("feature.snapshot_easter_egg.NameChange") && !SharedConstants.getCurrentVersion().isStable())
+        *///?} elif >=26.1 {
         if(ModernFixMixinPlugin.instance.isOptionEnabled("feature.snapshot_easter_egg.NameChange") && !SharedConstants.getCurrentVersion().stable())
+        //?}
             NAME = "PreemptiveFix";
         ModernFixPlatformHooks.INSTANCE.onServerCommandRegister(ModernFixCommands::register);
     }
@@ -78,6 +100,8 @@ public class ModernFix {
 
     @SuppressWarnings("ConstantValue")
     public void onServerDead(MinecraftServer server) {
+        if(!ModernFixMixinPlugin.instance.isOptionEnabled("bugfix.world_leaks.ServerChunkMaps"))
+            return;
         /* Clear as much data from the integrated server as possible, in case a mod holds on to it */
         try {
             for(ServerLevel level : server.getAllLevels()) {

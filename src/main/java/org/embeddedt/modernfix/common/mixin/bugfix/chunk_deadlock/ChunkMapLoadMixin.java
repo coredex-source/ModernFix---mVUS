@@ -3,7 +3,6 @@ package org.embeddedt.modernfix.common.mixin.bugfix.chunk_deadlock;
 import com.llamalad7.mixinextras.sugar.Local;
 import net.minecraft.CrashReport;
 import net.minecraft.ReportedException;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.status.ChunkStatusTasks;
@@ -18,6 +17,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.function.Supplier;
+//? if <26.1 {
+/*import net.minecraft.server.MinecraftServer;
+*///?}
 
 @Mixin(ChunkStatusTasks.class)
 public abstract class ChunkMapLoadMixin {
@@ -63,9 +65,13 @@ public abstract class ChunkMapLoadMixin {
                     // track the exception ourselves and manually rethrow it at the right point
                     // to trigger a server crash
                     var exc = new ReportedException(CrashReport.forThrowable(throwable, "Exception during promotion of chunk to FULL status"));
+                    //? if <26.1 {
+                    /*MinecraftServer.setFatalException(exc);
+                    *///?} elif >=26.1 {
                     mainThreadExecutor.schedule(() -> {
                         throw exc;
                     });
+                    //?}
                 }
             } else {
                 surrogate.complete(either);
@@ -80,7 +86,11 @@ public abstract class ChunkMapLoadMixin {
      * @reason Complete the surrogate future as soon as basic promotion is done, and before we start loading entities
      * & block entities. This allows EntityJoinLevelEvent to read the current chunk.
      */
+    //? if <26.1 {
+    /*@Inject(method = "method_60553", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/chunk/LevelChunk;runPostLoad()V"))
+    *///?} elif >=26.1 {
     @Inject(method = "lambda$full$0", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/chunk/LevelChunk;runPostLoad()V"))
+    //?}
     private static void completeSurrogateFuture(CallbackInfoReturnable<ChunkAccess> cir, @Local(ordinal = 0) LevelChunk levelChunk) {
         var future = MFIX_SURROGATE_FUTURE.get();
         if (future != null) {

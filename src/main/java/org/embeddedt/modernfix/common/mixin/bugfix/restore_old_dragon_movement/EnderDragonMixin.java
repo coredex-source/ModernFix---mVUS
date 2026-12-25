@@ -1,3 +1,4 @@
+//? if <26.4 {
 package org.embeddedt.modernfix.common.mixin.bugfix.restore_old_dragon_movement;
 
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
@@ -20,3 +21,4 @@ public class EnderDragonMixin {
         return y * 10;
     }
 }
+//?}

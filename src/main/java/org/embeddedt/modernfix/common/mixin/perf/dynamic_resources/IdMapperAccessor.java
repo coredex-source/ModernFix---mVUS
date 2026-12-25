@@ -1,3 +1,4 @@
+//? if >=26.1 {
 package org.embeddedt.modernfix.common.mixin.perf.dynamic_resources;
 
 import it.unimi.dsi.fastutil.objects.Reference2IntMap;
@@ -10,3 +11,4 @@ public interface IdMapperAccessor<T> {
     @Accessor("tToId")
     Reference2IntMap<T> getReferenceMap();
 }
+//?}

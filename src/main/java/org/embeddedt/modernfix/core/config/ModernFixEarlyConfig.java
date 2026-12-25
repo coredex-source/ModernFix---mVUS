@@ -4,7 +4,6 @@ import com.google.common.base.Splitter;
 import com.google.common.collect.*;
 import com.google.gson.*;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
-import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 import org.apache.commons.lang3.SystemUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -28,17 +27,16 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.*;
-import java.util.function.BooleanSupplier;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 
 public class ModernFixEarlyConfig {
-    private static final Logger LOGGER = LogManager.getLogger("ModernFixConfig");
+    static final Logger LOGGER = LogManager.getLogger("ModernFixConfig");
 
     private final Map<String, Option<?>> options = new HashMap<>();
-    private final Multimap<String, Option<?>> optionsByCategory = HashMultimap.create();
+    private final Multimap<String, Option<?>> optionsByGroup = HashMultimap.create();
 
     private static final boolean ALLOW_OVERRIDE_OVERRIDES = Boolean.getBoolean("modernfix.unsupported.allowOverriding");
 
@@ -75,8 +73,8 @@ public class ModernFixEarlyConfig {
         return PLATFORM_PREFIX.matcher(mixinClassName).replaceFirst("");
     }
 
-    private final Set<String> mixinOptions = new ObjectOpenHashSet<>();
     private final Map<String, String> mixinsMissingMods = new Object2ObjectOpenHashMap<>();
+
     private final Map<String, FeatureLevel> mixinsRequiringLowerStability = new Object2ObjectOpenHashMap<>();
 
     private static class PackageMetadata {
@@ -86,7 +84,7 @@ public class ModernFixEarlyConfig {
 
     private final Map<String, PackageMetadata> packageMetadataCache = new HashMap<>();
 
-    public static boolean isFabric = ModernFixEarlyConfig.class.getClassLoader().getResourceAsStream("modernfix-fabric.mixins.json") != null;
+    public static boolean isFabric = true;
 
     public Map<String, String> getPermanentlyDisabledMixins() {
         return mixinsMissingMods;
@@ -132,12 +130,7 @@ public class ModernFixEarlyConfig {
     }
 
     private void scanForAndBuildMixinOptions() {
-        List<String> configFiles = ImmutableList.of(
-            "modernfix-common.mixins.json",
-            "modernfix-fabric.mixins.json",
-            "modernfix-neoforge.mixins.json",
-            "modernfix-modernfix.mixins.json"
-        );
+        List<String> configFiles = ImmutableList.of("modernfix-modernfix.mixins.json");
         List<String> mixinPaths = new ArrayList<>();
         for(String configFile : configFiles) {
             InputStream stream = ModernFixEarlyConfig.class.getClassLoader().getResourceAsStream(configFile);
@@ -157,6 +150,7 @@ public class ModernFixEarlyConfig {
                 LOGGER.error("Error loading config " + configFile, e);
             }
         }
+        Splitter dotSplitter = Splitter.on('.');
         for(String mixinPath : mixinPaths) {
             try(InputStream stream = ModernFixEarlyConfig.class.getClassLoader().getResourceAsStream(mixinPath)) {
                 if(stream == null) {
@@ -190,10 +184,12 @@ public class ModernFixEarlyConfig {
                     } else if(Objects.equals(annotation.desc, MIXIN_DEV_ONLY_DESC)) {
                         isDevOnly = true;
                     } else if(Objects.equals(annotation.desc, FEATURE_LEVEL_ANNOTATION_DESC)) {
+                        // ASM stores enum annotation values as String[]{typeDescriptor, constantName}
                         String[] enumVal = getAnnotationValue(annotation, "value");
                         requiredLevel = FeatureLevel.valueOf(enumVal[1]);
                     }
                 }
+                // Merge constraints from ancestor package-info files (up to the mixin root)
                 String classPackagePath = mixinPath.substring(0, mixinPath.lastIndexOf('/'));
                 int mixinRootEnd = classPackagePath.indexOf("/mixin");
                 if (mixinRootEnd >= 0) {
@@ -223,11 +219,11 @@ public class ModernFixEarlyConfig {
                         mixinsMissingMods.put(mixinClassName, requiredModId);
                     else if(isClientOnly && !ModernFixPlatformHooks.INSTANCE.isClient())
                         mixinsMissingMods.put(mixinClassName, "[not client]");
+
+                    // Store the required stability level so it can be checked later
                     if (requiredLevel != FeatureLevel.GA) {
                         mixinsRequiringLowerStability.put(mixinClassName, requiredLevel);
                     }
-                    String mixinCategoryName = "mixin." + mixinClassName.substring(0, mixinClassName.lastIndexOf('.'));
-                    mixinOptions.add(mixinCategoryName);
                 }
             } catch(IOException | RuntimeException e) {
                 LOGGER.error("Error scanning file " + mixinPath, e);
@@ -237,53 +233,60 @@ public class ModernFixEarlyConfig {
 
     private static final boolean isDevEnv = ModernFixPlatformHooks.INSTANCE.isDevEnv();
 
-    private static class DefaultSettingMapBuilder extends ImmutableMap.Builder<String, Boolean> {
-        public DefaultSettingMapBuilder putConditionally(BooleanSupplier condition, String k, Boolean v) {
-            if(condition.getAsBoolean())
-                put(k, v);
-            return this;
-        }
+    private static class DeclaredOption {
+        String defaultValue = "true";
+        boolean enabledInDev;
+        List<String> disabledWithMods = List.of();
+    }
 
-        @Override
-        public DefaultSettingMapBuilder put(String key, Boolean value) {
-            super.put(key, value);
-            return this;
+    private Map<String, DeclaredOption> declaredOptions;
+
+    /**
+     * The config file's text when last read or written, so it is only written when its contents would change.
+     */
+    private String fileText;
+
+    /**
+     * Values in the config file that can't be parsed for their option. They are written back as they were.
+     */
+    private final Map<String, String> invalidFileValues = new TreeMap<>();
+
+    /**
+     * Entries in the config file that don't name an option, written back in their own section.
+     */
+    private final Map<String, String> unrecognizedFileValues = new TreeMap<>();
+
+    private static Map<String, DeclaredOption> loadDeclaredOptions() {
+        try(InputStream stream = ModernFixEarlyConfig.class.getResourceAsStream("/modernfix/options.json")) {
+            if(stream == null)
+                throw new FileNotFoundException("options.json");
+            Map<String, DeclaredOption> declared = new LinkedHashMap<>();
+            JsonObject object = JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject();
+            Gson gson = new Gson();
+            for(Map.Entry<String, JsonElement> entry : object.entrySet()) {
+                declared.put(entry.getKey(), gson.fromJson(entry.getValue(), DeclaredOption.class));
+            }
+            return declared;
+        } catch(IOException | RuntimeException e) {
+            throw new IllegalStateException("Could not load ModernFix option declarations", e);
         }
     }
 
-    private static final ImmutableMap<String, Boolean> DEFAULT_SETTING_OVERRIDES = new DefaultSettingMapBuilder()
-            .put("mixin.perf.dynamic_resources", false)
-            .put("mixin.feature.direct_stack_trace", false)
-            .put("mixin.feature.stalled_chunk_load_detection", false)
-            .put("mixin.bugfix.restore_old_dragon_movement", false)
-            .put("mixin.feature.cause_lag_by_disabling_threads", false)
-            .put("mixin.bugfix.missing_block_entities", false)
-            .put("mixin.feature.blockentity_incorrect_thread", false)
-            .put("mixin.perf.clear_mixin_classinfo", false)
-            .put("mixin.perf.deduplicate_climate_parameters", false)
-            .put("mixin.perf.deduplicate_location", false)
-            .put("mixin.perf.dynamic_entity_renderers", false)
-            .put("mixin.feature.integrated_server_watchdog", true)
-            .put("mixin.feature.spam_thread_dump", false)
-            .put("mixin.feature.remove_chat_signing", false)
-            .put("mixin.feature.snapshot_easter_egg", true)
-            .put("mixin.feature.spark_profile_launch", false)
-            .put("mixin.feature.spark_profile_world_join", false)
-            .put("mixin.devenv", isDevEnv)
-            .build();
-
     private ModernFixEarlyConfig(File file) {
         this.configFile = file;
-        OptionCategories.load();
         this.scanForAndBuildMixinOptions();
-        mixinOptions.addAll(DEFAULT_SETTING_OVERRIDES.keySet());
-        for(String optionName : mixinOptions) {
-            boolean defaultEnabled = DEFAULT_SETTING_OVERRIDES.getOrDefault(optionName, true);
-            Option<Boolean> option = new Option<>(optionName, OptionType.BOOLEAN, defaultEnabled, false);
-            this.options.putIfAbsent(optionName, option);
-            this.optionsByCategory.put(OptionCategories.getCategoryForOption(optionName), option);
+        this.declaredOptions = loadDeclaredOptions();
+        for(Map.Entry<String, DeclaredOption> entry : declaredOptions.entrySet()) {
+            String optionName = entry.getKey();
+            DeclaredOption declared = entry.getValue();
+            boolean defaultEnabled = OptionType.BOOLEAN.parse(declared.defaultValue) || (declared.enabledInDev && isDevEnv);
+            Option<Boolean> option = new Option<>(optionName, OptionType.BOOLEAN, defaultEnabled);
+            this.options.put(optionName, option);
+            this.optionsByGroup.put(OptionGroups.getGroup(optionName), option);
         }
-        this.addBuiltInOptions();
+        for(BuiltInOptions.Declaration<?> declaration : BuiltInOptions.DECLARATIONS) {
+            this.options.put(declaration.name(), declaration.create());
+        }
         for(Map.Entry<String, Option<?>> entry : this.options.entrySet()) {
             int idx = entry.getKey().lastIndexOf('.');
             if(idx <= 0)
@@ -294,34 +297,9 @@ public class ModernFixEarlyConfig {
                 entry.getValue().setParent(potentialParent);
             }
         }
-        // Defines the default rules which can be configured by the user or other mods.
-        // You must manually add a rule for any new mixins not covered by an existing package rule.
-
-        /* Mod compat */
-        disableIfModPresent("mixin.perf.thread_priorities", "smoothboot", "threadtweak");
-        disableIfModPresent("mixin.perf.boost_worker_count", "smoothboot", "threadtweak");
-        disableIfModPresent("mixin.perf.compress_biome_container", "chocolate", "betterendforge" ,"skyblockbuilder", "modern_beta", "worldedit");
-        disableIfModPresent("mixin.bugfix.mc218112", "performant");
-        disableIfModPresent("mixin.bugfix.remove_block_chunkloading", "performant");
-        disableIfModPresent("mixin.bugfix.paper_chunk_patches", "c2me");
-        disableIfModPresent("mixin.bugfix.preserve_early_window_pos", "better_loading_screen");
-        disableIfModPresent("mixin.perf.dynamic_dfu", "litematica");
-        disableIfModPresent("mixin.perf.cache_strongholds", "littletiles", "c2me", "flashback");
-        // content overlap
-        disableIfModPresent("mixin.perf.deduplicate_wall_shapes", "dashloader");
-        disableIfModPresent("mixin.perf.nbt_memory_usage", "c2me");
-        disableIfModPresent("mixin.bugfix.item_cache_flag", "lithium", "canary", "radium");
-        // DimThread makes changes to the server chunk manager (understandably), C2ME probably does the same
-        disableIfModPresent("mixin.bugfix.chunk_deadlock", "c2me", "dimthread");
-        disableIfModPresent("mixin.perf.release_protochunks", "c2me", "moonrise");
-        disableIfModPresent("mixin.perf.faster_texture_stitching", "optifine");
-        disableIfModPresent("mixin.bugfix.entity_pose_stack", "optifine");
-        disableIfModPresent("mixin.perf.datapack_reload_exceptions", "cyanide");
-        disableIfModPresent("mixin.bugfix.buffer_builder_leak", "isometric-renders", "witherstormmod");
-        disableIfModPresent("mixin.feature.remove_chat_signing", "nochatreports");
-        disableIfModPresent("mixin.perf.faster_texture_loading", "stitch", "optifine", "changed");
-        disableIfModPresent("mixin.perf.faster_ingredients", "vmp");
-        disableIfModPresent("mixin.perf.smart_ingredient_sync", "crafttweaker");
+        for(Map.Entry<String, DeclaredOption> entry : declaredOptions.entrySet()) {
+            disableIfModPresent(entry.getKey(), entry.getValue().disabledWithMods);
+        }
 
         checkBlockstateCacheRebuilds();
         checkModelDataManager();
@@ -353,7 +331,7 @@ public class ModernFixEarlyConfig {
         }
     }
 
-    private void disableIfModPresent(String configName, String... ids) {
+    private void disableIfModPresent(String configName, List<String> ids) {
         for(String id : ids) {
             if(!ModernFixPlatformHooks.INSTANCE.isEarlyLoadingNormally() || modPresent(id)) {
                 Option<?> option = this.options.get(configName);
@@ -363,35 +341,13 @@ public class ModernFixEarlyConfig {
         }
     }
 
-    private <T> void addBuiltInOption(String name, OptionType<T> type, T initialValue) {
-        this.options.putIfAbsent(name, new Option<>(name, type, initialValue, false));
-    }
-
-    private void addBuiltInOptions() {
-        this.addBuiltInOption(BuiltInOptions.STABILITY_LEVEL, OptionType.enumType(FeatureLevel.class), FeatureLevel.GA);
-    }
-
-    /**
-     * Defines a Mixin rule which can be configured by users and other mods.
-     * @throws IllegalStateException If a rule with that name already exists
-     * @param mixin The name of the mixin package which will be controlled by this rule
-     * @param enabled True if the rule will be enabled by default, otherwise false
-     */
-    private void addMixinRule(String mixin, boolean enabled) {
-        String name = getMixinRuleName(mixin);
-
-        if (this.options.putIfAbsent(name, new Option<>(name, OptionType.BOOLEAN, enabled, false)) != null) {
-            throw new IllegalStateException("Mixin rule already defined: " + mixin);
-        }
-    }
-
     private void readJVMProperties() {
         for(String optionKey : this.options.keySet()) {
             String value = System.getProperty("modernfix.config." + optionKey);
             if(value == null || value.length() == 0)
                 continue;
             try {
-                this.options.get(optionKey).setFromString(value, true);
+                this.options.get(optionKey).setFromString(Option.Layer.JVM, value);
                 ModernFixMixinPlugin.instance.logger.info("Configured {} to '{}' via JVM property.", optionKey, value);
             } catch(RuntimeException e) {
                 ModernFixMixinPlugin.instance.logger.warn("Invalid value '{}' for JVM property '{}', ignoring", value, optionKey);
@@ -417,7 +373,9 @@ public class ModernFixEarlyConfig {
                 }
                 if (!properties.isEmpty()) {
                     LOGGER.info("Global properties specified: [{}]", properties.entrySet().stream().map(e -> e.getKey() + "=" + e.getValue()).collect(Collectors.joining(", ")));
-                    readProperties(properties);
+                    Map<String, String> values = new TreeMap<>();
+                    properties.forEach((key, value) -> values.put((String)key, (String)value));
+                    readProperties(values, Option.Layer.GLOBAL);
                 }
             }
         } catch (Exception e) {
@@ -425,30 +383,50 @@ public class ModernFixEarlyConfig {
         }
     }
 
-    private void readProperties(Properties props) {
-        if(ALLOW_OVERRIDE_OVERRIDES)
-            LOGGER.fatal("JVM argument given to override mod overrides. Issues opened with this option present will be ignored unless they can be reproduced without.");
-
-        for (Map.Entry<Object, Object> entry : props.entrySet()) {
-            String key = (String) entry.getKey();
-            String value = (String) entry.getValue();
+    private void readProperties(Map<String, String> values, Option.Layer layer) {
+        for (Map.Entry<String, String> entry : values.entrySet()) {
+            String key = entry.getKey();
+            String value = entry.getValue();
 
             Option<?> option = this.options.get(key);
 
             if (option == null) {
                 LOGGER.warn("No configuration key exists with name '{}', ignoring", key);
+                if (layer == Option.Layer.FILE) {
+                    this.unrecognizedFileValues.put(key, value);
+                }
                 continue;
             }
 
-            if(ALLOW_OVERRIDE_OVERRIDES || !option.isModDefined()) {
-                try {
-                    option.setFromString(value, true);
-                } catch(RuntimeException e) {
-                    LOGGER.warn("Invalid value '{}' encountered for configuration key '{}', ignoring", value, key);
+            try {
+                option.setFromString(layer, value);
+            } catch(RuntimeException e) {
+                LOGGER.warn("Invalid value '{}' encountered for configuration key '{}', ignoring", value, key);
+                if (layer == Option.Layer.FILE) {
+                    this.invalidFileValues.put(key, value);
                 }
-            } else
+                continue;
+            }
+
+            if (!ALLOW_OVERRIDE_OVERRIDES && option.isModDefined())
                 LOGGER.warn("Option '{}' already disabled by a mod. Ignoring user configuration", key);
         }
+    }
+
+    /**
+     * Sets the value the config file holds for an option.
+     */
+    public <T> void setFileValue(Option<T> option, T value) {
+        option.setValue(Option.Layer.FILE, value);
+        this.invalidFileValues.remove(option.getName());
+    }
+
+    /**
+     * Removes the option from the config file, so its default applies.
+     */
+    public void resetFileValue(Option<?> option) {
+        option.clearValue(Option.Layer.FILE);
+        this.invalidFileValues.remove(option.getName());
     }
 
     /**
@@ -470,7 +448,7 @@ public class ModernFixEarlyConfig {
 
             Option<?> candidate = this.options.get(key);
 
-            if (candidate != null) {
+            if (candidate != null && candidate.getType() == OptionType.BOOLEAN) {
                 rule = candidate;
 
                 if (!rule.asBoolean().getValue()) {
@@ -485,20 +463,21 @@ public class ModernFixEarlyConfig {
     }
 
     /**
-     * Loads the configuration file from the specified location. If it does not exist, a new configuration file will be
-     * created. The file on disk will then be updated to include any new options.
+     * Loads the configuration file from the specified location. The file is then rewritten if it is missing or its
+     * contents are out of date, e.g. after an update changed an option.
      */
     public static ModernFixEarlyConfig load(File file) {
         ModernFixEarlyConfig config = new ModernFixEarlyConfig(file);
-        Properties props = new Properties();
         if(!Boolean.getBoolean("modernfix.ignoreConfigForTesting")) {
-            if(file.exists()) {
-                try (FileInputStream fin = new FileInputStream(file)){
-                    props.load(fin);
-                } catch (IOException e) {
-                    throw new RuntimeException("Could not load config file", e);
-                }
-                config.readProperties(props);
+            if(ALLOW_OVERRIDE_OVERRIDES)
+                LOGGER.fatal("JVM argument given to override mod overrides. Issues opened with this option present will be ignored unless they can be reproduced without.");
+
+            try {
+                ConfigFile.Contents contents = ConfigFile.read(file.toPath());
+                config.fileText = contents.text();
+                config.readProperties(contents.values(), Option.Layer.FILE);
+            } catch (IOException e) {
+                throw new RuntimeException("Could not load config file", e);
             }
 
             try {
@@ -509,6 +488,7 @@ public class ModernFixEarlyConfig {
 
             config.readGlobalProperties();
             config.readJVMProperties();
+
             config.finalizeLoad();
         }
 
@@ -528,61 +508,46 @@ public class ModernFixEarlyConfig {
     }
 
     public void save() throws IOException {
-        File dir = configFile.getParentFile();
+        String text = this.render();
+        if (ConfigFile.writeIfChanged(this.configFile.toPath(), this.fileText, text)) {
+            this.fileText = text;
+        }
+    }
 
-        if (!dir.exists()) {
-            if (!dir.mkdirs()) {
-                throw new IOException("Could not create parent directories");
-            }
-        } else if (!dir.isDirectory()) {
-            throw new IOException("The parent file is not a directory");
+    private String render() {
+        Map<String, String> descriptions = ConfigFile.loadDescriptions();
+        Map<String, ConfigFile.Docs> docs = new HashMap<>();
+        for (Map.Entry<String, DeclaredOption> entry : this.declaredOptions.entrySet()) {
+            DeclaredOption declared = entry.getValue();
+            docs.put(entry.getKey(), new ConfigFile.Docs(descriptions.get(entry.getKey()), declared.disabledWithMods,
+                    declared.defaultValue, declared.enabledInDev));
+        }
+        for (BuiltInOptions.Declaration<?> declaration : BuiltInOptions.DECLARATIONS) {
+            docs.put(declaration.name(), new ConfigFile.Docs(declaration.description(), List.of(), serializeDefault(declaration), false));
         }
 
-        try (Writer writer = new FileWriter(configFile)) {
-            writer.write("# This is the configuration file for ModernFix.\n");
-            writer.write("# In general, prefer using the config screen to editing this file. It can be accessed\n");
-            writer.write("# via the standard mod menu on your respective mod loader. Changes will, however,\n");
-            writer.write("# require restarting the game to take effect.\n");
-            writer.write("#\n");
-            writer.write("# The following options can be enabled or disabled if there is a compatibility issue.\n");
-            writer.write("# Add a line with your option name and =true or =false at the bottom of the file to enable\n");
-            writer.write("# or disable a rule. For example:\n");
-            writer.write("#   mixin.perf.dynamic_resources=true\n");
-            writer.write("# Do not include the #. You may reset to defaults by deleting this file.\n");
-            writer.write("#\n");
-            writer.write("# To enable features that are still in testing, add a line at the bottom setting the stability level:\n");
-            writer.write("#   stability_level=BETA\n");
-            writer.write("#\n");
-            writer.write("# Available options:\n");
-            List<String> keys = this.options.keySet().stream()
-                    .filter(key -> !key.equals("mixin.core"))
-                    .sorted()
-                    .collect(Collectors.toList());
-            for(String line : keys) {
-                if(!line.equals("mixin.core")) {
-                    Option<?> option = this.options.get(line);
-                    String extraContext = "";
-                    if(option != null) {
-                        if(!option.isUserDefined())
-                            extraContext = "=" + option.getSerializedValue() + " # " + (option.isModDefined() ? "(overridden for mod compat)" : "(default)");
-                        else {
-                            boolean defaultEnabled = DEFAULT_SETTING_OVERRIDES.getOrDefault(line, true);
-                            extraContext = "=" + (option.getType() == OptionType.BOOLEAN ? Boolean.toString(defaultEnabled) : option.getSerializedValue()) + " # (default)";
-                        }
-                    }
-                    writer.write("#  " + line + extraContext + "\n");
-                }
+        Map<String, String> fileValues = new HashMap<>(this.invalidFileValues);
+        List<Option<?>> listed = new ArrayList<>();
+        for (Option<?> option : this.options.values()) {
+            String value = serializeFileValue(option);
+            if (value != null) {
+                fileValues.put(option.getName(), value);
             }
-
-            writer.write("#\n");
-            writer.write("# User overrides go here.\n");
-
-            for (String key : keys) {
-                Option<?> option = this.options.get(key);
-                if(option.isUserDefined())
-                    writer.write(key + "=" + option.getSerializedValue() + "\n");
+            // mixin.core is required for ModernFix to work, so it is only listed if someone set it anyway
+            if (!option.getName().equals("mixin.core") || fileValues.containsKey(option.getName())) {
+                listed.add(option);
             }
         }
+        return ConfigFile.render(listed, docs, fileValues, this.unrecognizedFileValues);
+    }
+
+    private static <T> String serializeDefault(BuiltInOptions.Declaration<T> declaration) {
+        return declaration.type().serialize(declaration.defaultValue());
+    }
+
+    private static <T> String serializeFileValue(Option<T> option) {
+        T value = option.getValue(Option.Layer.FILE);
+        return value == null ? null : option.serialize(value);
     }
 
     private static String getMixinRuleName(String name) {
@@ -604,8 +569,8 @@ public class ModernFixEarlyConfig {
         return Collections.unmodifiableMap(this.options);
     }
 
-    public Multimap<String, Option<?>> getOptionCategoryMap() {
-        return Multimaps.unmodifiableMultimap(this.optionsByCategory);
+    public Multimap<String, Option<?>> getOptionGroupMap() {
+        return Multimaps.unmodifiableMultimap(this.optionsByGroup);
     }
 
     public <T> T getOptionValue(String optionName, Class<T> type) {

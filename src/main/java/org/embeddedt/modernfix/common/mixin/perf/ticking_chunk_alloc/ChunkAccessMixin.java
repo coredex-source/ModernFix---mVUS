@@ -11,7 +11,11 @@ import java.util.Map;
 
 @Mixin(value = ChunkAccess.class, priority = 800)
 public class ChunkAccessMixin {
+    //? if <26.3 {
     @Shadow @Final private Map<?, ?> structuresRefences;
+    //?} elif >=26.3 {
+    /*@Shadow @Final private Map<?, ?> structureReferences;
+    *///?}
     private Map<?, ?> mfix$structureRefsView;
 
     /**
@@ -24,12 +28,20 @@ public class ChunkAccessMixin {
      */
     @Overwrite
     public Map<?, ?> getAllReferences() {
+        //? if <26.3 {
         if(this.structuresRefences.isEmpty()) {
+        //?} elif >=26.3 {
+        /*if(this.structureReferences.isEmpty()) {
+        *///?}
             return Collections.emptyMap();
         }
         Map<?, ?> view = this.mfix$structureRefsView;
         if(view == null) {
+            //? if <26.3 {
             this.mfix$structureRefsView = view = Collections.unmodifiableMap(this.structuresRefences);
+            //?} elif >=26.3 {
+            /*this.mfix$structureRefsView = view = Collections.unmodifiableMap(this.structureReferences);
+            *///?}
         }
         return view;
     }

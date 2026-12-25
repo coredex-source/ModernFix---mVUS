@@ -1,6 +1,8 @@
 package org.embeddedt.modernfix.util;
 
+//? if >=26.1 {
 import net.minecraft.util.thread.AbstractConsecutiveExecutor;
+//?}
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
@@ -9,6 +11,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+//? if <26.1 {
+/*import net.minecraft.util.thread.ProcessorMailbox;
+*///?}
 
 /**
  * Like {@link Executors#newSingleThreadExecutor()}, but handles the case where the background executor schedules
@@ -54,7 +59,11 @@ public class SingleThreadedWorkerService extends AbstractExecutorService {
     }
 
     private static boolean isForcedAsyncCommand(Runnable command) {
+        //? if <26.1 {
+        /*return command instanceof ProcessorMailbox<?>;
+        *///?} elif >=26.1 {
         return command instanceof AbstractConsecutiveExecutor<?>;
+        //?}
     }
 
     @Override

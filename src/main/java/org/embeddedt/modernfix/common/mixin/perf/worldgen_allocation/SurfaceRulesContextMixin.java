@@ -1,3 +1,4 @@
+//? if <26.2 {
 package org.embeddedt.modernfix.common.mixin.perf.worldgen_allocation;
 
 import net.minecraft.core.BlockPos;
@@ -48,3 +49,4 @@ public class SurfaceRulesContextMixin {
         this.stoneDepthAbove = stoneDepthAbove;
     }
 }
+//?}

@@ -1,0 +1,87 @@
+name: Publish
+
+on:
+  release:
+    types:
+      - published
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing GitHub release to publish to, such as 5.29.1. Its notes become the changelog and the jars are attached to it. Leave empty to publish without a release.
+        type: string
+        default: ''
+      dry_run:
+        description: Build and check everything without uploading
+        type: boolean
+        default: true
+
+concurrency:
+  group: publish-fabric
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'coredex-source/ModernFix---mVUS'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+      RELEASE_TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || inputs.release_tag }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+      - name: Check tokens
+        if: env.DRY_RUN != 'true'
+        env:
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+          CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+        run: |
+          if [ -z "$MODRINTH_TOKEN" ] || [ -z "$CURSEFORGE_TOKEN" ]; then
+            echo "::error::Add the MODRINTH_TOKEN and CURSEFORGE_TOKEN repository secrets before publishing."
+            exit 1
+          fi
+      - name: Read the release
+        if: env.RELEASE_TAG != ''
+        run: |
+          if ! gh release view "$RELEASE_TAG" --json tagName > /dev/null; then
+            echo "::error::There is no GitHub release for the tag $RELEASE_TAG."
+            exit 1
+          fi
+          version=$(grep '^version=' gradle.properties | cut -d= -f2)
+          if [ "$version" != "${RELEASE_TAG#v}" ]; then
+            echo "::error::gradle.properties has version $version, but the release is $RELEASE_TAG."
+            exit 1
+          fi
+          delimiter="EOF_$(openssl rand -hex 8)"
+          {
+            echo "MVUS_CHANGELOG<<$delimiter"
+            gh release view "$RELEASE_TAG" --json body --jq .body
+            echo "$delimiter"
+            echo "MVUS_RELEASE_TAG=$RELEASE_TAG"
+          } >> "$GITHUB_ENV"
+      - run: ./gradlew build
+      - name: Publish to Modrinth and CurseForge
+        env:
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+          CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then
+            unset MODRINTH_TOKEN CURSEFORGE_TOKEN
+          fi
+          ./gradlew publishMods
+      - name: Attach jars to the release
+        if: env.RELEASE_TAG != '' && env.DRY_RUN != 'true'
+        run: gh release upload "$RELEASE_TAG" build/libs/*.jar --clobber
+      - uses: actions/upload-artifact@v7
+        with:
+          name: modernfix-mvus-fabric
+          path: build/libs/*.jar

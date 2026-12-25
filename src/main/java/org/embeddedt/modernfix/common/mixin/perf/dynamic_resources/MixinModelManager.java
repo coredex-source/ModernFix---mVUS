@@ -1,6 +1,6 @@
+//? if >=26.1 {
 package org.embeddedt.modernfix.common.mixin.perf.dynamic_resources;
 
-import com.google.common.collect.Maps;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import net.minecraft.client.color.block.BlockColors;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
@@ -72,3 +72,4 @@ public class MixinModelManager {
         return new BlockStateModelMap(blockStateModels, missingModel);
     }
 }
+//?}

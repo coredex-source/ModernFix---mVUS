@@ -2,8 +2,6 @@ package org.embeddedt.modernfix.common.mixin.perf.cache_strongholds;
 
 import net.minecraft.world.level.chunk.ChunkGeneratorStructureState;
 import net.minecraft.world.level.levelgen.structure.placement.ConcentricRingsStructurePlacement;
-import org.embeddedt.modernfix.annotation.FeatureLevel;
-import org.embeddedt.modernfix.annotation.RequiresFeatureLevel;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -14,7 +12,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(ConcentricRingsStructurePlacement.class)
-@RequiresFeatureLevel(FeatureLevel.BETA)
 public class ConcentricRingsStructurePlacementMixin {
 
     @Shadow @Final private int distance;
@@ -30,15 +27,19 @@ public class ConcentricRingsStructurePlacementMixin {
     @Unique private long mfix$outerRadiusSq;
 
     @Inject(
+        //? if <26.3 {
         method = "<init>(Lnet/minecraft/core/Vec3i;Lnet/minecraft/world/level/levelgen/structure/placement/StructurePlacement$FrequencyReductionMethod;FILjava/util/Optional;IIILnet/minecraft/core/HolderSet;)V",
+        //?} elif >=26.3 {
+        /*method = "<init>(Lnet/minecraft/core/Vec3i;Lnet/minecraft/world/level/levelgen/structure/placement/AbstractSpreadingStructurePlacement$FrequencyReductionMethod;FILjava/util/Optional;IIILnet/minecraft/core/HolderSet;)V",
+        *///?}
         at = @At("RETURN")
     )
     private void mfix$computeRadiusBounds(CallbackInfo ci) {
         double maxNoise = this.distance * 1.25;
 
         double minDist = 4.0 * this.distance - maxNoise;
-        double safeInnerRadius = minDist - MFIX_MAX_POSITION_ERROR;
-        this.mfix$innerRadiusSq = (long)Math.max(0.0, Math.floor(safeInnerRadius * safeInnerRadius));
+        double safeInnerRadius = Math.max(0.0, minDist - MFIX_MAX_POSITION_ERROR);
+        this.mfix$innerRadiusSq = (long)Math.floor(safeInnerRadius * safeInnerRadius);
 
         if (this.spread == 0) {
             this.mfix$outerRadiusSq = Long.MAX_VALUE;

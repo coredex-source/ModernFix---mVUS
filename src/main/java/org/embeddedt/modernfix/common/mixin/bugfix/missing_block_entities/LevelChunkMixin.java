@@ -11,7 +11,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
+//? if >=26.1 {
 import net.minecraft.world.level.chunk.PalettedContainerFactory;
+//?}
 import net.minecraft.world.level.chunk.UpgradeData;
 import net.minecraft.world.level.levelgen.blending.BlendingData;
 import org.embeddedt.modernfix.ModernFix;
@@ -24,6 +26,10 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+//? if <26.1 {
+/*import net.minecraft.core.Registry;
+import net.minecraft.world.level.biome.Biome;
+*///?}
 
 /**
  * Hypixel (and possibly other buggy servers) send chunks to the client that are missing some block entity data, which
@@ -37,14 +43,23 @@ public abstract class LevelChunkMixin extends ChunkAccess {
 
     @Shadow @Nullable public abstract BlockEntity getBlockEntity(BlockPos pos, LevelChunk.EntityCreationType creationType);
 
+    //? if <26.1 {
+    /*public LevelChunkMixin(ChunkPos chunkPos, UpgradeData upgradeData, LevelHeightAccessor levelHeightAccessor, Registry<Biome> biomeRegistry, long inhabitedTime, @Nullable LevelChunkSection[] sections, @Nullable BlendingData blendingData) {
+        super(chunkPos, upgradeData, levelHeightAccessor, biomeRegistry, inhabitedTime, sections, blendingData);
+    *///?} elif >=26.1 {
     public LevelChunkMixin(ChunkPos chunkPos, UpgradeData upgradeData, LevelHeightAccessor levelHeightAccessor, PalettedContainerFactory palettedContainerFactory, long inhabitedTime, LevelChunkSection @org.jspecify.annotations.Nullable [] sections, @org.jspecify.annotations.Nullable BlendingData blendingData) {
         super(chunkPos, upgradeData, levelHeightAccessor, palettedContainerFactory, inhabitedTime, sections, blendingData);
+    //?}
     }
 
     @Inject(method = "replaceWithPacketData", at = @At("RETURN"))
     private void validateBlockEntitiesInChunk(CallbackInfo ci) {
         // No reason to check in singleplayer or on the integrated server
+        //? if <26.1 {
+        /*if (this.level.isClientSide && !Minecraft.getInstance().isLocalServer()) {
+        *///?} elif >=26.1 {
         if (this.level.isClientSide() && !Minecraft.getInstance().isLocalServer()) {
+        //?}
             for (int i = 0; i < this.sections.length; i++) {
                 var section = this.sections[i];
                 try {
@@ -61,8 +76,13 @@ public abstract class LevelChunkMixin extends ChunkAccess {
 
     @Unique
     private void scanSectionForBlockEntities(LevelChunkSection section, int i) {
+        //? if <26.1 {
+        /*int chunkXOff = this.chunkPos.x * 16;
+        int chunkZOff = this.chunkPos.z * 16;
+        *///?} elif >=26.1 {
         int chunkXOff = this.chunkPos.x() * 16;
         int chunkZOff = this.chunkPos.z() * 16;
+        //?}
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         int sectionYOff = this.getSectionYFromSectionIndex(i) * 16;
         for (int y = 0; y < 16; y++) {

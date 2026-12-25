@@ -2,6 +2,21 @@ pluginManagement {
     repositories {
         gradlePluginPortal()
         maven { url = "https://maven.fabricmc.net/" }
+        maven { url = "https://maven.kikugie.dev/releases" }
+    }
+}
+
+plugins {
+    id "dev.kikugie.stonecutter" version "0.10.1"
+}
+
+include 'annotation-processor'
+include 'annotations'
+
+stonecutter {
+    create(rootProject) {
+        versions("1.21.1", "26.1.2", "26.2", "26.3", "26.4.1")
+        vcsVersion = "26.1.2"
     }
 }
 

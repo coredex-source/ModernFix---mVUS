@@ -1,3 +1,4 @@
+//? if >=26.1 {
 package org.embeddedt.modernfix.common.mixin.perf.faster_item_rendering;
 
 import net.minecraft.client.renderer.item.ItemStackRenderState;
@@ -12,3 +13,4 @@ public interface ItemStackRenderStateAccessor {
     @Accessor
     ItemDisplayContext getDisplayContext();
 }
+//?}

@@ -16,11 +16,18 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
+//? if <26.1 {
+/*import net.minecraft.world.level.chunk.ChunkAccess;
+*///?}
 
 @Mixin(ChunkHolder.class)
 public abstract class ChunkHolderMixin extends GenerationChunkHolder implements IClearableChunkHolder {
     @Shadow
+    //? if <26.1 {
+    /*private CompletableFuture<ChunkAccess> saveSync;
+    *///?} elif >=26.1 {
     private CompletableFuture<?> saveSync;
+    //?}
 
     @Shadow
     private int ticketLevel;

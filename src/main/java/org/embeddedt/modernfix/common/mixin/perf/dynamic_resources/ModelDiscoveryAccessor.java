@@ -1,3 +1,4 @@
+//? if >=26.1 {
 package org.embeddedt.modernfix.common.mixin.perf.dynamic_resources;
 
 import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
@@ -13,3 +14,4 @@ public interface ModelDiscoveryAccessor {
     @Accessor("modelWrappers")
     Object2ObjectMap<Identifier, ModelDiscovery.ModelWrapper> mfix$getModelWrappers();
 }
+//?}

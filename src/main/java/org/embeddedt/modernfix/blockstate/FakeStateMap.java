@@ -1,25 +1,27 @@
-package org.embeddedt.modernfix.blockstate;
+//? if <26.1 {
+/*package org.embeddedt.modernfix.blockstate;
 
 import com.google.common.collect.Iterators;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+import net.minecraft.world.level.block.state.properties.Property;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
 
-/**
+/^*
  * Fake "map" implementation used to hold the states.
  *
  * Intentionally throws on methods that would be inefficient so that we know
  * if an incompatible mod is present.
- */
-public class FakeStateMap<K, V> implements Map<K, V> {
-    private Object[] keys;
-    private Map<K, V> fastLookup;
-    private Object[] values;
+ ^/
+public class FakeStateMap<S> implements Map<Map<Property<?>, Comparable<?>>, S> {
+    private final Map<Property<?>, Comparable<?>>[] keys;
+    private Map<Map<Property<?>, Comparable<?>>, S> fastLookup;
+    private final Object[] values;
     private int usedSlots;
     public FakeStateMap(int numStates) {
-        this.keys = new Object[numStates];
+        this.keys = new Map[numStates];
         this.values = new Object[numStates];
         this.usedSlots = 0;
     }
@@ -45,13 +47,13 @@ public class FakeStateMap<K, V> implements Map<K, V> {
     }
 
     @SuppressWarnings("unchecked")
-    private Map<K, V> getFastLookup() {
+    private Map<Map<Property<?>, Comparable<?>>, S> getFastLookup() {
         if(fastLookup == null) {
-            var map = new Object2ObjectOpenHashMap<K, V>(usedSlots);
-            Object[] keys = this.keys;
+            var map = new Object2ObjectOpenHashMap<Map<Property<?>, Comparable<?>>, S>(usedSlots);
+            Map<Property<?>, Comparable<?>>[] keys = this.keys;
             Object[] values = this.values;
             for(int i = 0; i < usedSlots; i++) {
-                map.put((K)keys[i], (V)values[i]);
+                map.put(keys[i], (S)values[i]);
             }
             fastLookup = map;
         }
@@ -59,35 +61,30 @@ public class FakeStateMap<K, V> implements Map<K, V> {
     }
 
     @Override
-    public V get(Object o) {
+    public S get(Object o) {
         return getFastLookup().get(o);
     }
 
     @Nullable
     @Override
-    public V put(K key, V value) {
+    public S put(Map<Property<?>, Comparable<?>> propertyComparableMap, S s) {
         if(fastLookup != null) {
             throw new IllegalStateException("Cannot populate map after fast lookup is built");
         }
-        if(usedSlots == keys.length) {
-            int newLen = keys.length + (keys.length >> 1);
-            keys = Arrays.copyOf(keys, newLen);
-            values = Arrays.copyOf(values, newLen);
-        }
-        keys[usedSlots] = key;
-        values[usedSlots] = value;
+        keys[usedSlots] = propertyComparableMap;
+        values[usedSlots] = s;
         usedSlots++;
         return null;
     }
 
     @Override
-    public V remove(Object o) {
+    public S remove(Object o) {
         throw new UnsupportedOperationException();
     }
 
     @Override
-    public void putAll(@NotNull Map<? extends K, ? extends V> map) {
-        for(Entry<? extends K, ? extends V> entry : map.entrySet()) {
+    public void putAll(@NotNull Map<? extends Map<Property<?>, Comparable<?>>, ? extends S> map) {
+        for(Entry<? extends Map<Property<?>, Comparable<?>>, ? extends S> entry : map.entrySet()) {
             this.put(entry.getKey(), entry.getValue());
         }
     }
@@ -101,9 +98,8 @@ public class FakeStateMap<K, V> implements Map<K, V> {
         this.usedSlots = 0;
     }
 
-    @SuppressWarnings("unchecked")
-    private <T> List<T> asList(Object[] array) {
-        List<T> list = (List<T>)Arrays.asList(array);
+    private <T> List<T> asList(T... array) {
+        var list = Arrays.asList(array);
         if(usedSlots < array.length) {
             list = list.subList(0, usedSlots);
         }
@@ -112,12 +108,11 @@ public class FakeStateMap<K, V> implements Map<K, V> {
 
     @NotNull
     @Override
-    @SuppressWarnings("unchecked")
-    public Set<K> keySet() {
+    public Set<Map<Property<?>, Comparable<?>>> keySet() {
         return new AbstractSet<>() {
             @Override
-            public Iterator<K> iterator() {
-                return keys.length == usedSlots ? Iterators.forArray((K[])keys) : ((List<K>)asList(keys)).iterator();
+            public Iterator<Map<Property<?>, Comparable<?>>> iterator() {
+                return keys.length == usedSlots ? Iterators.forArray(keys) : asList(keys).iterator();
             }
 
             @Override
@@ -129,15 +124,13 @@ public class FakeStateMap<K, V> implements Map<K, V> {
 
     @NotNull
     @Override
-    @SuppressWarnings("unchecked")
-    public Collection<V> values() {
-        return (Collection<V>)asList(values);
+    public Collection<S> values() {
+        return (Collection<S>)asList(values);
     }
 
     @NotNull
     @Override
-    @SuppressWarnings("unchecked")
-    public Set<Entry<K, V>> entrySet() {
+    public Set<Entry<Map<Property<?>, Comparable<?>>, S>> entrySet() {
         return new AbstractSet<>() {
             @Override
             public int size() {
@@ -146,7 +139,7 @@ public class FakeStateMap<K, V> implements Map<K, V> {
 
             @NotNull
             @Override
-            public Iterator<Entry<K, V>> iterator() {
+            public Iterator<Entry<Map<Property<?>, Comparable<?>>, S>> iterator() {
                 return new Iterator<>() {
                     int currentIdx = 0;
 
@@ -156,10 +149,10 @@ public class FakeStateMap<K, V> implements Map<K, V> {
                     }
 
                     @Override
-                    public Entry<K, V> next() {
+                    public Entry<Map<Property<?>, Comparable<?>>, S> next() {
                         if (currentIdx >= usedSlots)
                             throw new IndexOutOfBoundsException();
-                        Entry<K, V> entry = new AbstractMap.SimpleImmutableEntry<>((K)keys[currentIdx], (V)values[currentIdx]);
+                        Entry<Map<Property<?>, Comparable<?>>, S> entry = new AbstractMap.SimpleImmutableEntry<>(keys[currentIdx], (S) values[currentIdx]);
                         currentIdx++;
                         return entry;
                     }
@@ -168,3 +161,4 @@ public class FakeStateMap<K, V> implements Map<K, V> {
         };
     }
 }
+*///?}

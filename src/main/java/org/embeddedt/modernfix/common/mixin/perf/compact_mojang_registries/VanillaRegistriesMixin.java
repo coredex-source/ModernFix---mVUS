@@ -10,7 +10,11 @@ import org.spongepowered.asm.mixin.Mixin;
 public class VanillaRegistriesMixin {
     private static HolderLookup.Provider STATIC_PROVIDER;
 
+    //? if <26.3 {
     @WrapMethod(method = "createLookup")
+    //?} elif >=26.3 {
+    /*@WrapMethod(method = "createWorldLookup")
+    *///?}
     private static HolderLookup.Provider modernfix$memoizeLookup(Operation<HolderLookup.Provider> original) {
         synchronized (VanillaRegistries.class) {
             if (STATIC_PROVIDER == null) {

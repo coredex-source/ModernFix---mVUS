@@ -1,3 +1,4 @@
+//? if <26.2 {
 package org.embeddedt.modernfix.world.gen;
 
 import net.minecraft.core.BlockPos;
@@ -34,3 +35,4 @@ public class PositionalBiomeGetter implements Supplier<Holder<Biome>> {
         return biome;
     }
 }
+//?}

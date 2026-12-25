@@ -17,7 +17,11 @@ public class MinecraftServerMixin implements ITimeTrackingServer {
         return mfix$lastTickStartTime;
     }
 
+    //? if <26.1 {
+    /*@Inject(method = "runServer", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/MinecraftServer;tickServer(Ljava/util/function/BooleanSupplier;)V"))
+    *///?} elif >=26.1 {
     @Inject(method = "runServer", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/MinecraftServer;processPacketsAndTick(Z)V"))
+    //?}
     private void trackTickTime(CallbackInfo ci) {
         mfix$lastTickStartTime = Util.getMillis();
     }

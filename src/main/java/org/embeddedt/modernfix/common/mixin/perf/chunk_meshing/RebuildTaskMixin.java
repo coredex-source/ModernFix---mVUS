@@ -21,4 +21,5 @@ public class RebuildTaskMixin {
     private Iterable<BlockPos> fastBetweenClosed(BlockPos firstPos, BlockPos secondPos) {
         return () -> new SectionBlockPosIterator(firstPos);
     }
-}
+
+    }

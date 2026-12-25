@@ -1,3 +1,4 @@
+//? if >=26.1 {
 package org.embeddedt.modernfix.dynresources;
 
 import com.google.common.collect.Iterators;
@@ -55,3 +56,4 @@ public class DisjointSetUnion<T> extends AbstractSet<T> {
         return set1.hashCode() + set2.hashCode();
     }
 }
+//?}

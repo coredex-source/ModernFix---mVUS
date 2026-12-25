@@ -1,4 +1,5 @@
-package org.embeddedt.modernfix.common.mixin.perf.ticking_chunk_alloc;
+//? if <26.1 {
+/*package org.embeddedt.modernfix.common.mixin.perf.ticking_chunk_alloc;
 
 import net.minecraft.world.entity.ambient.Bat;
 import org.spongepowered.asm.mixin.Mixin;
@@ -12,10 +13,10 @@ public class BatMixin {
     private static long mfix$lastQueriedTime = -1L;
     private static LocalDate mfix$lastQueriedDate = null;
 
-    /**
+    /^*
      * @author embeddedt
      * @reason avoid excessive allocations from continuously querying the date, only get a new date once every 30 seconds
-     */
+     ^/
     @Redirect(method = "isHalloween", at = @At(value = "INVOKE", target = "Ljava/time/LocalDate;now()Ljava/time/LocalDate;"), require = 0)
     private static LocalDate useCachedLocalDate() {
         LocalDate date = mfix$lastQueriedDate;
@@ -26,3 +27,4 @@ public class BatMixin {
         return date;
     }
 }
+*///?}

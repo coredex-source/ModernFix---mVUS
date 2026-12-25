@@ -1,4 +1,5 @@
-package org.embeddedt.modernfix.common.mixin.perf.datapack_reload_exceptions;
+//? if <26.1 {
+/*package org.embeddedt.modernfix.common.mixin.perf.datapack_reload_exceptions;
 
 import net.minecraft.world.item.crafting.RecipeManager;
 import org.slf4j.Logger;
@@ -13,3 +14,4 @@ public class RecipeManagerMixin {
         instance.error(s + ": {}", location, exc.toString());
     }
 }
+*///?}

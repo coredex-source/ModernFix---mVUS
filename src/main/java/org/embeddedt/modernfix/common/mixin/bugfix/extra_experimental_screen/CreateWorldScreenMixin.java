@@ -1,3 +1,4 @@
+//? if >=26.1 {
 package org.embeddedt.modernfix.common.mixin.bugfix.extra_experimental_screen;
 
 import com.mojang.serialization.Lifecycle;
@@ -93,3 +94,4 @@ public class CreateWorldScreenMixin {
         }
     }
 }
+//?}

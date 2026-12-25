@@ -15,7 +15,11 @@ public abstract class ImposterProtoChunkMixin extends ChunkAccessMixin {
      * a bit of memory
      */
     @Inject(method = "<init>", at = @At("RETURN"))
+    //? if <26.4 {
     private void replaceDuplicateObjects(LevelChunk wrapped, boolean allowWrites, CallbackInfo ci) {
+    //?} elif >=26.4 {
+    /*private void replaceDuplicateObjects(LevelChunk wrapped, CallbackInfo ci) {
+    *///?}
         this.sections = wrapped.getSections();
         this.skyLightSources = wrapped.getSkyLightSources();
     }

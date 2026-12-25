@@ -1,3 +1,4 @@
+//? if >=26.1 {
 package org.embeddedt.modernfix.common.mixin.perf.dynamic_resources;
 
 import net.minecraft.client.resources.model.BlockStateDefinitions;
@@ -19,3 +20,4 @@ public interface BlockStateDefinitionsAccessor {
         throw new AssertionError();
     }
 }
+//?}

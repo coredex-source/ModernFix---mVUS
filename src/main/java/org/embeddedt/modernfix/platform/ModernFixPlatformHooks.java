@@ -44,5 +44,6 @@ public interface ModernFixPlatformHooks {
 
     void onLaunchComplete();
 
+
     String getPlatformName();
 }

@@ -1,3 +1,4 @@
+//? if >=26.1 <26.4 {
 package org.embeddedt.modernfix.common.mixin.feature.branding;
 
 import net.minecraft.client.gui.components.debug.DebugScreenEntries;
@@ -16,3 +17,4 @@ public interface DebugScreenEntriesInvoker {
         throw new RuntimeException("Invoker mixin didn't work?");
     };
 }
+//?}

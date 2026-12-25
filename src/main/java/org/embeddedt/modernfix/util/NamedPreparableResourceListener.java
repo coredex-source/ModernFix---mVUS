@@ -1,11 +1,13 @@
 package org.embeddedt.modernfix.util;
 
 import net.minecraft.server.packs.resources.PreparableReloadListener;
-import net.minecraft.server.packs.resources.ResourceManager;
-import net.minecraft.util.profiling.ProfilerFiller;
 
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
+//? if <26.1 {
+/*import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.util.profiling.ProfilerFiller;
+*///?}
 
 public class NamedPreparableResourceListener implements PreparableReloadListener {
     private final PreparableReloadListener delegate;
@@ -13,8 +15,11 @@ public class NamedPreparableResourceListener implements PreparableReloadListener
         this.delegate = delegate;
     }
 
-
     @Override
+    //? if <26.1 {
+    /*public CompletableFuture<Void> reload(PreparationBarrier stage, ResourceManager resourceManager, ProfilerFiller preparationsProfiler, ProfilerFiller reloadProfiler, Executor backgroundExecutor, Executor gameExecutor) {
+        return this.delegate.reload(stage, resourceManager, preparationsProfiler, reloadProfiler, backgroundExecutor, gameExecutor);
+    *///?} elif >=26.1 {
     public CompletableFuture<Void> reload(SharedState sharedState, Executor exectutor, PreparationBarrier barrier, Executor applyExectutor) {
         return this.delegate.reload(sharedState, exectutor, barrier, applyExectutor);
     }
@@ -22,6 +27,7 @@ public class NamedPreparableResourceListener implements PreparableReloadListener
     @Override
     public void prepareSharedState(SharedState sharedState) {
         this.delegate.prepareSharedState(sharedState);
+    //?}
     }
 
     @Override

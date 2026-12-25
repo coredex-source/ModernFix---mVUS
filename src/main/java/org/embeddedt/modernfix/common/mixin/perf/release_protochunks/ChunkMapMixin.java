@@ -16,7 +16,9 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+//? if >=26.1 {
 import java.util.concurrent.CompletableFuture;
+//?}
 import java.util.concurrent.Executor;
 import java.util.function.BooleanSupplier;
 
@@ -34,7 +36,11 @@ public abstract class ChunkMapMixin implements ISuspendedHolderTrackingChunkMap 
     private BlockableEventLoop<Runnable> mainThreadExecutor;
 
     @Shadow
+    //? if <26.1 {
+    /*protected abstract void method_60440(ChunkHolder holder, long chunkPos);
+    *///?} elif >=26.1 {
     protected abstract void lambda$scheduleUnload$0(ChunkHolder holder, CompletableFuture<?> future, long chunkPos);
+    //?}
 
     @Shadow
     @Final
@@ -85,7 +91,11 @@ public abstract class ChunkMapMixin implements ISuspendedHolderTrackingChunkMap 
             // Execute the logic inside scheduleUnload() inline, without delegating to a queue.
             // When this returns it is safe to release any data the ChunkHolder holds.
             this.pendingUnloads.put(pos, holder);
+            //? if <26.1 {
+            /*this.method_60440(holder, pos);
+            *///?} elif >=26.1 {
             this.lambda$scheduleUnload$0(holder, holder.getSaveSyncFuture(), pos);
+            //?}
 
             ((IClearableChunkHolder)holder).mfix$resetProtoChunkFutures();
 
@@ -95,7 +105,11 @@ public abstract class ChunkMapMixin implements ISuspendedHolderTrackingChunkMap 
 
     @Override
     public void mfix$markForSuspensionCheck(ChunkPos pos) {
+        //? if <26.1 {
+        /*this.mfix$protoChunksToDrop.put(pos.toLong(), this.mfix$dropTickCounter);
+        *///?} elif >=26.1 {
         this.mfix$protoChunksToDrop.put(pos.pack(), this.mfix$dropTickCounter);
+        //?}
     }
 
     @Override

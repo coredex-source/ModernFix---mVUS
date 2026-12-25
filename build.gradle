@@ -1,17 +1,36 @@
 plugins {
-    id 'net.fabricmc.fabric-loom' version "${loom_version}"
+    id 'net.fabricmc.fabric-loom' version "${loom_version}" apply false
     id "maven-publish"
-    id "com.github.johnrengelman.shadow" version "${shadow_version}"
+    id "checkstyle"
+    id "me.modmuss50.mod-publish-plugin" version "2.1.1"
+}
+
+def minecraftVersion = stonecutter.current.version
+def obfuscated = stonecutter.eval(minecraftVersion, "<26.1")
+def javaVersion = (findProperty("java_version") ?: "25").toString().toInteger()
+
+apply plugin: obfuscated ? "net.fabricmc.fabric-loom-remap" : "net.fabricmc.fabric-loom"
+
+stonecutter {
+    replacements.string(stonecutter.eval(minecraftVersion, ">=26.1")) {
+        include("**/*.java")
+        replace("ResourceLocation", "Identifier")
+        replace("GuiGraphics", "GuiGraphicsExtractor")
+        replace("net.minecraft.Util;", "net.minecraft.util.Util;")
+        replace("net/minecraft/Util;", "net/minecraft/util/Util;")
+        replace("Minecraft.getInstance().tell(", "Minecraft.getInstance().schedule(")
+    }
 }
 
 group = 'org.embeddedt'
+version = "${version}+mc${minecraftVersion}"
 base {
-    archivesName = 'modernfix'
+    archivesName = 'modernfix-fabric'
 }
 
 java {
-    sourceCompatibility = JavaVersion.VERSION_25
-    targetCompatibility = JavaVersion.VERSION_25
+    sourceCompatibility = JavaVersion.toVersion(javaVersion)
+    targetCompatibility = JavaVersion.toVersion(javaVersion)
     withSourcesJar()
 }
 
@@ -24,8 +43,24 @@ repositories {
     maven { url = "https://api.modrinth.com/maven" }
 }
 
+// Loom reads the access widener while configuring, before Stonecutter has processed any resources, so the
+// shared entries and this version's extra entries are joined here instead.
+def accessWidenerFile = layout.buildDirectory.file("generated/accesswidener/modernfix.accesswidener").get().asFile
+def accessWidenerText = rootProject.file("src/main/resources/modernfix.accesswidener").text.trim() + "\n"
+if (obfuscated) {
+    accessWidenerText = accessWidenerText.replaceFirst(/(?m)^(accessWidener\s+v2\s+)official/, '$1named')
+}
+def extraAccessWidener = file("modernfix.accesswidener")
+if (extraAccessWidener.exists()) {
+    accessWidenerText += "\n" + extraAccessWidener.text.trim() + "\n"
+}
+if (!accessWidenerFile.exists() || accessWidenerFile.text != accessWidenerText) {
+    accessWidenerFile.parentFile.mkdirs()
+    accessWidenerFile.text = accessWidenerText
+}
+
 loom {
-    accessWidenerPath = file("src/main/resources/modernfix.accesswidener")
+    accessWidenerPath = accessWidenerFile
     runs {
         client {
             vmArgs "-Xmx2G"
@@ -37,39 +72,137 @@ loom {
     }
 }
 
+configurations {
+    embed {
+        canBeConsumed = false
+        canBeResolved = true
+        transitive = true
+    }
+}
+
 dependencies {
-    minecraft "com.mojang:minecraft:${minecraft_version}"
-    
-    implementation "net.fabricmc:fabric-loader:${loader_version}"
-    implementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
+    minecraft "com.mojang:minecraft:${minecraftVersion}"
+    if (obfuscated) {
+        mappings loom.officialMojangMappings()
+    }
+    def modImplementation = obfuscated ? "modImplementation" : "implementation"
+    def modCompileOnly = obfuscated ? "modCompileOnly" : "compileOnly"
+
+    implementation project(":annotations")
+    embed project(":annotations")
+    annotationProcessor project(path: ":annotation-processor", configuration: "shadow")
+
+    add(modImplementation, "net.fabricmc:fabric-loader:${loader_version}")
+    add(modImplementation, "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}")
     
     // MixinExtras
     implementation(include("io.github.llamalad7:mixinextras-fabric:${mixinextras_version}"))
     annotationProcessor "io.github.llamalad7:mixinextras-fabric:${mixinextras_version}"
     
     // Optional dependencies for compatibility
-    compileOnly("com.terraformersmc:modmenu:${modmenu_version}") { transitive = false }
+    add(modCompileOnly, "com.terraformersmc:modmenu:${modmenu_version}") { transitive = false }
     
     // Spark for profiling integration (optional)
-    compileOnly "maven.modrinth:spark:1.10.156-fabric"
+    add(modCompileOnly, "maven.modrinth:spark:${spark_version}")
+
+    add(modCompileOnly, "maven.modrinth:terrablender:${terrablender_version}") { transitive = false }
+
+    if (findProperty("patchouli_version")) {
+        add(modCompileOnly, "maven.modrinth:patchouli:${patchouli_version}") { transitive = false }
+    }
 }
 
-processResources {
-    inputs.property "version", version
-    inputs.property "supported_minecraft_versions", supported_minecraft_versions
-    
-    filesMatching("fabric.mod.json") {
-        expand inputs.properties
+def checkDanglingMixinPackageInfo = tasks.register("checkDanglingMixinPackageInfo") {
+    def mixinDir = rootProject.file("src/main/java/org/embeddedt/modernfix/common/mixin")
+    inputs.dir(mixinDir)
+    doLast {
+        def dangling = []
+        mixinDir.eachFileRecurse { pkgInfo ->
+            if (pkgInfo.name != "package-info.java") return
+            def dir = pkgInfo.parentFile
+            def hasOtherJava = dir.listFiles().any { it.name != "package-info.java" && it.name.endsWith(".java") }
+            def hasSubpackage = dir.listFiles().any { it.isDirectory() }
+            def declaresOption = pkgInfo.text.contains("@ModOption")
+            if (!hasOtherJava && !hasSubpackage && !declaresOption) {
+                dangling << pkgInfo
+            }
+        }
+        if (!dangling.isEmpty()) {
+            throw new GradleException("Dangling package-info.java files found (no sibling classes, subpackages or @ModOption):\n" +
+                    dangling.collect { "  " + rootDir.toPath().relativize(it.toPath()) }.join("\n"))
+        }
     }
 }
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = "UTF-8"
-    options.release = 25
+    options.release = javaVersion
+    if (!name.toLowerCase().contains("test")) {
+        dependsOn(checkDanglingMixinPackageInfo)
+        options.compilerArgs.addAll([
+                "-ArootProject.name=${rootProject.name}",
+                "-Aproject.name=${rootProject.name}",
+                "-Amixin.compatibilityLevel=JAVA_21",
+                "-Xpkginfo:nonempty"
+        ])
+    }
+}
+
+sourceSets {
+    main {
+        resources.srcDir(layout.buildDirectory.dir("generated/sources/annotationProcessor/java/main/resources"))
+    }
+}
+
+processResources {
+    dependsOn(tasks.named("compileJava"))
+
+    exclude { it.relativePath.pathString == "modernfix.accesswidener" && it.file != accessWidenerFile }
+    from(accessWidenerFile)
+
+    inputs.property "version", version
+    inputs.property "supported_minecraft_versions", supported_minecraft_versions
+
+    filesMatching("fabric.mod.json") {
+        expand inputs.properties
+    }
+
+    def optionLang = layout.buildDirectory.file("generated/sources/annotationProcessor/java/main/option_lang.json")
+    inputs.file(optionLang)
+    doLast {
+        def langFile = new File(destinationDir, "assets/modernfix/lang/en_us.json")
+        def slurper = new groovy.json.JsonSlurper()
+        Map<String, String> generated = slurper.parse(optionLang.get().asFile)
+        def duplicated = slurper.parse(langFile).keySet().findAll { generated.containsKey(it) }
+        if (!duplicated.isEmpty()) {
+            throw new GradleException("en_us.json defines keys generated from @ModOption: " + duplicated)
+        }
+        def generatedLines = generated.collect { key, value ->
+            "  " + groovy.json.JsonOutput.toJson(key) + ": " + groovy.json.JsonOutput.toJson(value)
+        }.join(",\n")
+        def text = langFile.text.trim()
+        text = text.substring(0, text.lastIndexOf("}")).trim()
+        langFile.text = text + ",\n" + generatedLines + "\n}\n"
+    }
+}
+
+checkstyle {
+    toolVersion = "14.5.0"
+    configFile = rootProject.file("config/checkstyle/checkstyle.xml")
+    maxWarnings = 0
+}
+
+tasks.named("jar") {
+    dependsOn("checkstyleMain")
+}
+
+tasks.named("sourcesJar") {
+    dependsOn("compileJava")
 }
 
 jar {
-    from("LICENSE") {
+    from { configurations.embed.collect { it.isDirectory() ? it : zipTree(it) } }
+    from(rootProject.file("LICENSE")) {
         rename { "${it}_${base.archivesName.get()}" }
     }
 }
@@ -85,4 +218,46 @@ publishing {
     }
 }
 
-println "ModernFix: " + version
+def publishMinecraftVersions = property("publish_minecraft_versions").toString().split(",").collect { it.trim() }
+def releaseTag = providers.environmentVariable("MVUS_RELEASE_TAG").getOrElse("")
+
+def finalJar = tasks.named(obfuscated ? "remapJar" : "jar")
+
+publishMods {
+    file = finalJar.flatMap { it.archiveFile }
+    displayName = "ModernFix-mVUS ${project.version} (Fabric)"
+    changelog = providers.environmentVariable("MVUS_CHANGELOG").map { it.trim() }.filter { !it.isEmpty() }
+            .orElse(releaseTag ? "See the [release notes](https://github.com/coredex-source/ModernFix---mVUS/releases/tag/${releaseTag})." : "ModernFix-mVUS ${project.version} for Fabric.")
+    type = STABLE
+    modLoaders.add("fabric")
+    dryRun = providers.environmentVariable("MODRINTH_TOKEN").zip(providers.environmentVariable("CURSEFORGE_TOKEN")) { modrinth, curseforge ->
+        modrinth.isBlank() || curseforge.isBlank()
+    }.orElse(true)
+
+    curseforge {
+        projectId = "1367508"
+        projectSlug = "modernfix-mvus"
+        accessToken = providers.environmentVariable("CURSEFORGE_TOKEN")
+        minecraftVersions.addAll(publishMinecraftVersions)
+        client = true
+        server = true
+        displayName = finalJar.flatMap { it.archiveFileName }.map { it.replaceAll(/\.jar$/, "") }
+        requires { it.slug.set("fabric-api") }
+    }
+    modrinth {
+        projectId = "TjSm1wrD"
+        accessToken = providers.environmentVariable("MODRINTH_TOKEN")
+        minecraftVersions.addAll(publishMinecraftVersions)
+        environment = publishMods.CLIENT_OR_SERVER_PREFERS_BOTH
+        requires { it.slug.set("fabric-api") }
+    }
+}
+
+def collectJar = tasks.register("collectJar", Copy) {
+    from(finalJar)
+    into(rootProject.layout.buildDirectory.dir("libs"))
+}
+
+tasks.named("build") {
+    finalizedBy(collectJar)
+}

@@ -13,6 +13,7 @@ import org.embeddedt.modernfix.world.ThreadDumper;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.*;
+import org.spongepowered.asm.mixin.MixinEnvironment;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 import org.spongepowered.asm.mixin.transformer.meta.MixinMerged;
@@ -48,16 +49,16 @@ public class ModernFixMixinPlugin implements IMixinConfigPlugin {
             }
 
             config.getOptionMap().values().forEach(option -> {
-                if (option.isOverridden()) {
-                    String source = "[unknown]";
-
-                    if (option.isUserDefined()) {
-                        source = "user configuration";
-                    } else if (!ModernFixPlatformHooks.INSTANCE.isEarlyLoadingNormally()) {
-                        source = "load error";
-                    } else if (option.isModDefined()) {
-                        source = "mods [" + String.join(", ", option.getDefiningMods()) + "]";
-                    }
+                Option.Layer layer = option.getWinningLayer();
+                if (layer != null) {
+                    String source = switch (layer) {
+                        case FILE -> "user configuration";
+                        case GLOBAL -> "global configuration";
+                        case JVM -> "JVM property";
+                        case MOD -> ModernFixPlatformHooks.INSTANCE.isEarlyLoadingNormally()
+                                ? "mods [" + String.join(", ", option.getDefiningMods()) + "]"
+                                : "load error";
+                    };
                     this.logger.warn("Option '{}' overriden (by {}) to '{}'", option.getName(),
                            source, option.getValue());
                 }
@@ -122,7 +123,7 @@ public class ModernFixMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public String getRefMapperConfig() {
-        return "modernfix.refmap.json";
+        return null;
     }
 
     @Override
@@ -147,6 +148,22 @@ public class ModernFixMixinPlugin implements IMixinConfigPlugin {
         }
         this.logger.debug("Applying mixin {}", mixin);
         return true;
+    }
+
+    /**
+     * Applies every mixin now. With {@code -Dmodernfix.auditAndExit}, a failure exits with status 1 instead of
+     * crashing into the loader's error screen, which waits for someone to close it.
+     */
+    public static void auditMixins() {
+        try {
+            MixinEnvironment.getCurrentEnvironment().audit();
+        } catch (Throwable t) {
+            if (!Boolean.getBoolean("modernfix.auditAndExit")) {
+                throw t;
+            }
+            instance.logger.fatal("Mixin audit failed", t);
+            System.exit(1);
+        }
     }
 
     public boolean isOptionEnabled(String mixin) {

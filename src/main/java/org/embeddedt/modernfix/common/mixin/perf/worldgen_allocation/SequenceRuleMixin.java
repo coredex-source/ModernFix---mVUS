@@ -1,3 +1,4 @@
+//? if <26.3 {
 package org.embeddedt.modernfix.common.mixin.perf.worldgen_allocation;
 
 import net.minecraft.world.level.block.state.BlockState;
@@ -30,3 +31,4 @@ public class SequenceRuleMixin {
         return null;
     }
 }
+//?}

@@ -9,7 +9,11 @@ import org.spongepowered.asm.mixin.Shadow;
 /* Idea from Lithium for 1.19.3 */
 @Mixin(Biome.class)
 public abstract class BiomeMixin {
+    //? if <26.1 {
+    /*@Shadow protected abstract float getHeightAdjustedTemperature(BlockPos pos);
+    *///?} elif >=26.1 {
     @Shadow protected abstract float getHeightAdjustedTemperature(BlockPos pos, int i);
+    //?}
 
     /**
      * @author 2No2Name
@@ -18,7 +22,12 @@ public abstract class BiomeMixin {
      * @return
      */
     @Overwrite
+    //? if <26.1 {
+    /*private float getTemperature(BlockPos pos) {
+        return this.getHeightAdjustedTemperature(pos);
+    *///?} elif >=26.1 {
     public float getTemperature(BlockPos pos, int i) {
         return this.getHeightAdjustedTemperature(pos, i);
+    //?}
     }
 }

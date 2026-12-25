@@ -11,12 +11,20 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(GameRenderer.class)
 @ClientOnlyMixin
 public class GameRendererMixin {
+    //? if <26.3 {
     @Inject(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;renderLevel(Lnet/minecraft/client/DeltaTracker;)V", shift = At.Shift.BEFORE))
+    //?} elif >=26.3 {
+    /*@Inject(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;renderLevel()V", shift = At.Shift.BEFORE))
+    *///?}
     private void markRenderingLevel(CallbackInfo ci) {
         RenderState.IS_RENDERING_LEVEL = true;
     }
 
+    //? if <26.3 {
     @Inject(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;renderLevel(Lnet/minecraft/client/DeltaTracker;)V", shift = At.Shift.AFTER))
+    //?} elif >=26.3 {
+    /*@Inject(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;renderLevel()V", shift = At.Shift.AFTER))
+    *///?}
     private void markNotRenderingLevel(CallbackInfo ci) {
         RenderState.IS_RENDERING_LEVEL = false;
     }

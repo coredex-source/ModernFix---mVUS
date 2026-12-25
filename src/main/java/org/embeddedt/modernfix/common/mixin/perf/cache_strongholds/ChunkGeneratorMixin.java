@@ -4,7 +4,9 @@ import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.sugar.Share;
 import com.llamalad7.mixinextras.sugar.ref.LocalRef;
+//? if >=26.1 {
 import net.minecraft.TracingExecutor;
+//?}
 import net.minecraft.core.Holder;
 import net.minecraft.nbt.*;
 import net.minecraft.resources.RegistryOps;
@@ -61,14 +63,25 @@ public class ChunkGeneratorMixin implements IChunkGenerator {
 
     @WrapMethod(method = "generateRingPositions")
     private CompletableFuture<List<ChunkPos>> modernfix$cacheRingPositions(Holder<StructureSet> structureSet,
+                                                                          //? if <26.1 {
+                                                                           /*ConcentricRingsStructurePlacement placement,
+                                                                           Operation<CompletableFuture<List<ChunkPos>>> original,
+                                                                           @Share("threadPool") LocalRef<ExecutorService> threadPoolRef) {
+                                                                          *///?} elif >=26.1 {
                                                                           ConcentricRingsStructurePlacement placement,
                                                                           Operation<CompletableFuture<List<ChunkPos>>> original,
                                                                           @Share("threadPool") LocalRef<TracingExecutor> threadPoolRef) {
+                                                                          //?}
         if (this.mfix$server == null || this.mfix$dimensionPath == null) {
             return original.call(structureSet, placement);
         }
 
         String cacheKey = mfix$makeCacheKey(placement);
+
+        if (cacheKey == null) {
+            // Fall back to the uncached path
+            return original.call(structureSet, placement);
+        }
 
         // Try reading from cache
         List<ChunkPos> cached = mfix$readFromCache(cacheKey);
@@ -79,7 +92,11 @@ public class ChunkGeneratorMixin implements IChunkGenerator {
 
         var server = this.mfix$server;
         ExecutorService strongholdPool = Executors.newFixedThreadPool(Math.max(1, Runtime.getRuntime().availableProcessors() - 2));
+        //? if <26.1 {
+        /*threadPoolRef.set(strongholdPool);
+        *///?} elif >=26.1 {
         threadPoolRef.set(new TracingExecutor(strongholdPool));
+        //?}
         try {
             return original.call(structureSet, placement).thenApplyAsync(positions -> {
                 if (server.isRunning()) {
@@ -98,9 +115,20 @@ public class ChunkGeneratorMixin implements IChunkGenerator {
      * CPU time on the main worker pool and prevent higher priority work from progressing. To fix this we use a
      * dedicated pool.
      */
+    //? if <26.1 {
+    /*@Redirect(method = "generateRingPositions", at = @At(value = "INVOKE", target = "Lnet/minecraft/util/Util;backgroundExecutor()Ljava/util/concurrent/ExecutorService;"))
+    private ExecutorService useDedicatedService(@Share("threadPool") LocalRef<ExecutorService> threadPoolRef) {
+    *///?} elif >=26.1 {
     @Redirect(method = "generateRingPositions", at = @At(value = "INVOKE", target = "Lnet/minecraft/util/Util;backgroundExecutor()Lnet/minecraft/TracingExecutor;"))
     private TracingExecutor useDedicatedService(@Share("threadPool") LocalRef<TracingExecutor> threadPoolRef) {
-        return threadPoolRef.get();
+    //?}
+        // No dedicated pool is created when the uncached fallback path is taken
+        //? if <26.1 {
+        /*ExecutorService pool = threadPoolRef.get();
+        *///?} elif >=26.1 {
+        TracingExecutor pool = threadPoolRef.get();
+        //?}
+        return pool != null ? pool : Util.backgroundExecutor();
     }
 
     private String mfix$makeCacheKey(ConcentricRingsStructurePlacement placement) {
@@ -156,8 +184,14 @@ public class ChunkGeneratorMixin implements IChunkGenerator {
         try {
             CompoundTag root = NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap());
             Map<String, List<ChunkPos>> result = new HashMap<>();
+            //? if <26.1 {
+            /*for (String key : root.getAllKeys()) {
+                if (root.contains(key, Tag.TAG_INT_ARRAY)) {
+                    int[] data = root.getIntArray(key);
+            *///?} elif >=26.1 {
             for (String key : root.keySet()) {
                 root.getIntArray(key).ifPresent(data -> {
+            //?}
                     if (data.length >= 2 && data.length % 2 == 0) {
                         List<ChunkPos> positions = new ArrayList<>(data.length / 2);
                         for (int i = 0; i < data.length; i += 2) {
@@ -165,7 +199,11 @@ public class ChunkGeneratorMixin implements IChunkGenerator {
                         }
                         result.put(key, positions);
                     }
+                //? if <26.1 {
+                /*}
+                *///?} elif >=26.1 {
                 });
+                //?}
             }
             return result;
         } catch (Exception e) {
@@ -181,8 +219,13 @@ public class ChunkGeneratorMixin implements IChunkGenerator {
             int[] data = new int[positions.size() * 2];
             for (int i = 0; i < positions.size(); i++) {
                 ChunkPos pos = positions.get(i);
+                //? if <26.1 {
+                /*data[i * 2] = pos.x;
+                data[i * 2 + 1] = pos.z;
+                *///?} elif >=26.1 {
                 data[i * 2] = pos.x();
                 data[i * 2 + 1] = pos.z();
+                //?}
             }
             root.putIntArray(entry.getKey(), data);
         }

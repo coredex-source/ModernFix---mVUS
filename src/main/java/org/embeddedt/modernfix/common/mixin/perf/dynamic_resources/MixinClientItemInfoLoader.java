@@ -1,3 +1,4 @@
+//? if >=26.1 {
 package org.embeddedt.modernfix.common.mixin.perf.dynamic_resources;
 
 import com.llamalad7.mixinextras.sugar.Local;
@@ -80,3 +81,4 @@ public abstract class MixinClientItemInfoLoader {
         }));
     }
 }
+//?}

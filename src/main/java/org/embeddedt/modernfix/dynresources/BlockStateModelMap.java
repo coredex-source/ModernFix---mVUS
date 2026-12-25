@@ -1,3 +1,4 @@
+//? if >=26.1 {
 package org.embeddedt.modernfix.dynresources;
 
 import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
@@ -114,3 +115,4 @@ public record BlockStateModelMap(Map<BlockState, BlockStateModel> modelMap,
         }
     }
 }
+//?}
